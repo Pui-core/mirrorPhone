@@ -5,6 +5,7 @@ const {
   DEFAULT_WEBRTC_SIGNAL_PORT,
   WebRtcSignalingServer,
   createSignalUrls,
+  getLocalIPv4Candidates,
   normalizeSignalPort,
 } = require("../src/main/webrtc-signaling");
 const { WebSocket } = require("ws");
@@ -18,7 +19,7 @@ test("normalizes WebRTC signaling ports", () => {
 });
 
 test("creates WebRTC receiver and sender URLs", () => {
-  const urls = createSignalUrls(8787, ["192.168.1.10"]);
+  const urls = createSignalUrls(8787, ["100.117.96.28", "172.27.208.1", "192.168.1.10"]);
 
   assert.equal(urls.receiverUrl, "http://127.0.0.1:8787/receiver");
   assert.deepEqual(urls.receiverUrls, ["http://127.0.0.1:8787/receiver"]);
@@ -26,8 +27,30 @@ test("creates WebRTC receiver and sender URLs", () => {
   assert.deepEqual(urls.receiverStatsUrls, ["http://127.0.0.1:8787/receiver?stats=1"]);
   assert.deepEqual(urls.senderUrls, [
     "ws://192.168.1.10:8787/ws/sender",
+    "ws://172.27.208.1:8787/ws/sender",
+    "ws://100.117.96.28:8787/ws/sender",
     "ws://127.0.0.1:8787/ws/sender",
   ]);
+  assert.equal(urls.senderCandidates[0].address, "192.168.1.10");
+  assert.equal(urls.senderCandidates.at(-1).address, "127.0.0.1");
+});
+
+test("prioritizes physical LAN IPv4 candidates over virtual adapters", () => {
+  const candidates = getLocalIPv4Candidates({
+    "vEthernet (WSL)": [{ family: "IPv4", internal: false, address: "172.27.208.1" }],
+    Tailscale: [{ family: "IPv4", internal: false, address: "100.117.96.28" }],
+    Ethernet: [{ family: "IPv4", internal: false, address: "192.168.11.2" }],
+    "VirtualBox Host-Only": [{ family: "IPv4", internal: false, address: "169.254.151.105" }],
+    Loopback: [{ family: "IPv4", internal: true, address: "127.0.0.1" }],
+  });
+
+  assert.deepEqual(
+    candidates.map((candidate) => candidate.address),
+    ["192.168.11.2", "172.27.208.1", "100.117.96.28", "169.254.151.105"],
+  );
+  assert.equal(candidates[0].warning, "");
+  assert.match(candidates[1].warning, /Virtual adapter/);
+  assert.match(candidates[2].warning, /VPN/);
 });
 
 test("serves the WebRTC receiver page", async () => {

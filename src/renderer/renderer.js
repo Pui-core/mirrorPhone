@@ -22,6 +22,7 @@ const statusText = document.getElementById("statusText");
 const streamUrl = document.getElementById("streamUrl");
 const webRtcReceiverUrl = document.getElementById("webRtcReceiverUrl");
 const webRtcSenderUrl = document.getElementById("webRtcSenderUrl");
+const webRtcSenderCandidates = document.getElementById("webRtcSenderCandidates");
 const webRtcPeers = document.getElementById("webRtcPeers");
 const selectedDevice = document.getElementById("selectedDevice");
 const tunnelStatus = document.getElementById("tunnelStatus");
@@ -115,8 +116,19 @@ function renderState(state) {
   const webRtc = state.webRtc || {};
   const webRtcRunning = Boolean(webRtc.running);
   const webRtcSenderUrls = Array.isArray(webRtc.senderUrls) ? webRtc.senderUrls : [];
+  const senderCandidates = Array.isArray(webRtc.senderCandidates) ? webRtc.senderCandidates : [];
+  const preferredSender =
+    senderCandidates.find((candidate) => !candidate.warning) ||
+    senderCandidates.find((candidate) => candidate.address !== "127.0.0.1");
   const preferredSenderUrl =
-    webRtcSenderUrls.find((url) => !url.includes("127.0.0.1")) || webRtcSenderUrls[0] || "";
+    preferredSender?.url || webRtcSenderUrls.find((url) => !url.includes("127.0.0.1")) || webRtcSenderUrls[0] || "";
+  const candidateText = senderCandidates.length
+    ? senderCandidates
+        .filter((candidate) => candidate.address !== "127.0.0.1")
+        .slice(0, 4)
+        .map((candidate) => `${candidate.warning ? "check " : "use "}${candidate.url}`)
+        .join("\n")
+    : "Start RTC to list LAN URLs";
   const webRtcClientText = webRtcRunning
     ? `${webRtc.clients?.senders || 0} sender / ${webRtc.clients?.receivers || 0} receiver`
     : "Stopped";
@@ -127,6 +139,7 @@ function renderState(state) {
   webRtcPortInput.value = webRtc.port || webRtcPortInput.value;
   webRtcReceiverUrl.textContent = webRtc.receiverUrl || "-";
   webRtcSenderUrl.textContent = preferredSenderUrl || "-";
+  webRtcSenderCandidates.textContent = candidateText || "-";
   webRtcPeers.textContent = webRtc.error || webRtcClientText;
   renderDeviceOptions(state);
   tunnelStatus.textContent = state.tunnelReady
@@ -301,6 +314,7 @@ copyWebRtcReceiverButton.addEventListener("click", async () => {
 copyWebRtcSenderButton.addEventListener("click", async () => {
   const result = await window.mirrorPhone.copyWebRtcSenderUrl();
   appendLocalLog(`Copied iPhone sender URL: ${result.url}`);
+  appendLocalLog("If this URL does not connect from iPhone Safari, try the next LAN candidate or allow the Windows firewall prompt.");
 });
 
 clearLogButton.addEventListener("click", () => {

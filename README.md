@@ -88,6 +88,12 @@ The iPhone sender URL uses the Windows LAN IP:
 ws://<windows-lan-ip>:8787/ws/sender
 ```
 
+If the iPhone cannot connect, the copied URL is probably using a VPN or virtual
+adapter address. `Start RTC` logs all iPhone URL candidates and marks virtual
+adapters. On the iPhone, open `http://<windows-lan-ip>:8787/health` in Safari;
+if it does not load, use another candidate such as the Wi-Fi/Ethernet
+`192.168.x.x` address or allow the Windows firewall prompt for mirrorPhone.
+
 iOS prototype sources live in `ios/ReplayMirror`. They require an Xcode iOS app
 target plus a Broadcast Upload Extension target with a WebRTC package.
 
@@ -131,6 +137,9 @@ npm run check
 - If OBS lowers the frame rate, avoid using both the app preview and an OBS
   Browser Source at the same time. Turn off In-app preview or capture the app
   window directly so go-ios has fewer MJPEG clients to serve.
+- If ReplayKit/WebRTC cannot connect, make sure `Copy iPhone` uses the normal
+  Windows LAN address, not Tailscale, WSL, Hyper-V, VirtualBox, Bluetooth, or
+  `169.254.x.x`. Test `http://<that-ip>:8787/health` from iPhone Safari first.
 - If the device does not appear, open Apple Devices or iTunes once, connect the
   iPhone by USB, unlock it, and tap Trust.
 - If the stream starts but the preview is blank, open the stream URL in a

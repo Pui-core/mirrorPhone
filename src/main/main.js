@@ -63,6 +63,7 @@ const state = {
     receiverUrls: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).receiverUrls,
     receiverStatsUrl: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).receiverStatsUrl,
     receiverStatsUrls: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).receiverStatsUrls,
+    senderCandidates: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).senderCandidates,
     senderUrls: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).senderUrls,
     startedAt: null,
     error: "",
@@ -171,8 +172,35 @@ function updateWebRtcState(partialState) {
 }
 
 function getPreferredWebRtcSenderUrl() {
+  const candidates = Array.isArray(state.webRtc.senderCandidates) ? state.webRtc.senderCandidates : [];
+  const candidate = candidates.find((item) => !item.warning) || candidates.find((item) => item.address !== "127.0.0.1");
+
+  if (candidate?.url) {
+    return candidate.url;
+  }
+
   const urls = Array.isArray(state.webRtc.senderUrls) ? state.webRtc.senderUrls : [];
   return urls.find((url) => !url.includes("127.0.0.1")) || urls[0] || "";
+}
+
+function logWebRtcSenderCandidates(status) {
+  const candidates = Array.isArray(status.senderCandidates) ? status.senderCandidates : [];
+
+  if (!candidates.length) {
+    appendOutput("webrtc", "No LAN sender URL candidate was found. Check Windows network adapters.");
+    return;
+  }
+
+  for (const candidate of candidates) {
+    if (candidate.address === "127.0.0.1") {
+      continue;
+    }
+
+    const suffix = candidate.warning
+      ? ` - ${candidate.warning}`
+      : ` - preferred if the iPhone is on the same LAN. Test: ${candidate.healthUrl}`;
+    appendOutput("webrtc", `iPhone URL candidate: ${candidate.url} (${candidate.label})${suffix}`);
+  }
 }
 
 function createWebRtcServer() {
@@ -210,6 +238,7 @@ async function startWebRtcReceiver(options = {}) {
     });
     appendOutput("webrtc", `Receiver page: ${status.receiverUrl}`);
     appendOutput("webrtc", `iPhone sender URL: ${getPreferredWebRtcSenderUrl()}`);
+    logWebRtcSenderCandidates(status);
   } catch (error) {
     updateWebRtcState({
       running: false,

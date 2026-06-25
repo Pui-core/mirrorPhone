@@ -23,27 +23,170 @@ function normalizeSignalPort(value, { allowZero = false } = {}) {
 }
 
 function getLocalIPv4Addresses() {
-  return Object.values(os.networkInterfaces())
-    .flat()
-    .filter((entry) => entry && entry.family === "IPv4" && !entry.internal)
-    .map((entry) => entry.address)
-    .filter(Boolean)
-    .sort();
+  return getLocalIPv4Candidates().map((candidate) => candidate.address);
 }
 
-function createSignalUrls(port, addresses = getLocalIPv4Addresses()) {
+function parseIPv4(address) {
+  const parts = String(address || "")
+    .split(".")
+    .map((part) => Number.parseInt(part, 10));
+
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return null;
+  }
+
+  return parts;
+}
+
+function isPrivateLanAddress(address) {
+  const parts = parseIPv4(address);
+
+  if (!parts) {
+    return false;
+  }
+
+  return parts[0] === 10 || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) || (parts[0] === 192 && parts[1] === 168);
+}
+
+function isLinkLocalAddress(address) {
+  const parts = parseIPv4(address);
+  return Boolean(parts && parts[0] === 169 && parts[1] === 254);
+}
+
+function isCarrierGradeNatAddress(address) {
+  const parts = parseIPv4(address);
+  return Boolean(parts && parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127);
+}
+
+function isVirtualInterfaceName(name) {
+  return /(bluetooth|docker|hyper-v|tailscale|utun|virtualbox|vmware|vethernet|wsl|zerotier)/i.test(String(name || ""));
+}
+
+function scoreIPv4Candidate(address, name = "") {
+  let score = 0;
+
+  if (isPrivateLanAddress(address)) {
+    score += 100;
+  }
+
+  if (String(address).startsWith("192.168.")) {
+    score += 20;
+  }
+
+  if (isCarrierGradeNatAddress(address)) {
+    score -= 60;
+  }
+
+  if (isLinkLocalAddress(address)) {
+    score -= 100;
+  }
+
+  if (isVirtualInterfaceName(name)) {
+    score -= 80;
+  }
+
+  return score;
+}
+
+function createCandidateWarning(address, name = "") {
+  if (isLinkLocalAddress(address)) {
+    return "169.254 link-local address. iPhone usually cannot reach this.";
+  }
+
+  if (isCarrierGradeNatAddress(address) || /tailscale/i.test(String(name || ""))) {
+    return "VPN/Tailscale-style address. Use only if the iPhone is on that network.";
+  }
+
+  if (isVirtualInterfaceName(name)) {
+    return "Virtual adapter address. It is usually not reachable from the iPhone Wi-Fi.";
+  }
+
+  return "";
+}
+
+function normalizeIPv4Candidate(value) {
+  const address = typeof value === "string" ? value : value?.address;
+  const name = typeof value === "string" ? "" : value?.name || "";
+
+  if (!address || !parseIPv4(address)) {
+    return null;
+  }
+
+  const warning = createCandidateWarning(address, name);
+
+  return {
+    address,
+    name,
+    label: name ? `${address} (${name})` : address,
+    priority: scoreIPv4Candidate(address, name),
+    warning,
+  };
+}
+
+function getLocalIPv4Candidates(networkInterfaces = os.networkInterfaces()) {
+  const candidates = [];
+
+  for (const [name, entries] of Object.entries(networkInterfaces)) {
+    for (const entry of entries || []) {
+      if (!entry || entry.internal || (entry.family !== "IPv4" && entry.family !== 4)) {
+        continue;
+      }
+
+      const candidate = normalizeIPv4Candidate({ address: entry.address, name });
+
+      if (candidate) {
+        candidates.push(candidate);
+      }
+    }
+  }
+
+  return candidates.sort((left, right) => {
+    if (right.priority !== left.priority) {
+      return right.priority - left.priority;
+    }
+
+    return left.address.localeCompare(right.address);
+  });
+}
+
+function createSignalUrls(port, addresses = getLocalIPv4Candidates()) {
   const normalizedPort = normalizeSignalPort(port, { allowZero: true });
   const receiverUrls = [`http://127.0.0.1:${normalizedPort}/receiver`];
   const receiverStatsUrls = receiverUrls.map((url) => `${url}?stats=1`);
-  const senderUrls = addresses.map((address) => `ws://${address}:${normalizedPort}/ws/sender`);
+  const senderCandidates = addresses
+    .map((address) => normalizeIPv4Candidate(address))
+    .filter(Boolean)
+    .sort((left, right) => {
+      if (right.priority !== left.priority) {
+        return right.priority - left.priority;
+      }
+
+      return left.address.localeCompare(right.address);
+    })
+    .map((candidate) => ({
+      ...candidate,
+      url: `ws://${candidate.address}:${normalizedPort}/ws/sender`,
+      healthUrl: `http://${candidate.address}:${normalizedPort}/health`,
+    }));
+  const senderUrls = senderCandidates.map((candidate) => candidate.url);
 
   senderUrls.push(`ws://127.0.0.1:${normalizedPort}/ws/sender`);
+  senderCandidates.push({
+    address: "127.0.0.1",
+    name: "localhost",
+    label: "127.0.0.1 (same PC only)",
+    priority: -200,
+    warning: "Only works on the Windows PC, not from the iPhone.",
+    url: `ws://127.0.0.1:${normalizedPort}/ws/sender`,
+    healthUrl: `http://127.0.0.1:${normalizedPort}/health`,
+  });
 
   return {
     receiverUrl: receiverUrls[0],
     receiverUrls,
     receiverStatsUrl: receiverStatsUrls[0],
     receiverStatsUrls,
+    senderCandidates,
     senderUrls,
   };
 }
@@ -281,6 +424,7 @@ module.exports = {
   DEFAULT_WEBRTC_SIGNAL_PORT,
   WebRtcSignalingServer,
   createSignalUrls,
+  getLocalIPv4Candidates,
   getLocalIPv4Addresses,
   normalizeSignalPort,
 };

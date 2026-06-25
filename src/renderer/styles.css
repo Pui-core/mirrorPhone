@@ -300,6 +300,7 @@ select:focus {
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 13px;
+  white-space: pre-wrap;
 }
 
 .notice {

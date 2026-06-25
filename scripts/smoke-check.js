@@ -157,12 +157,16 @@ if (!rendererHtml.includes("previewEnabledInput") || !rendererJs.includes("previ
   throw new Error("Renderer must allow pausing the in-app preview while OBS captures");
 }
 
-const signalUrls = createSignalUrls(normalizeSignalPort("8787"), ["192.168.1.10"]);
+const signalUrls = createSignalUrls(normalizeSignalPort("8787"), ["100.117.96.28", "172.27.208.1", "192.168.1.10"]);
 if (
   signalUrls.receiverUrl !== "http://127.0.0.1:8787/receiver" ||
   signalUrls.senderUrls[0] !== "ws://192.168.1.10:8787/ws/sender"
 ) {
   throw new Error("WebRTC signaling URLs must be stable for OBS and iPhone setup");
+}
+
+if (!rendererHtml.includes("webRtcSenderCandidates") || !rendererJs.includes("senderCandidates")) {
+  throw new Error("Renderer must show iPhone sender LAN URL candidates for connection troubleshooting");
 }
 
 if (
