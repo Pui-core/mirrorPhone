@@ -34,6 +34,7 @@ function getLocalIPv4Addresses() {
 function createSignalUrls(port, addresses = getLocalIPv4Addresses()) {
   const normalizedPort = normalizeSignalPort(port, { allowZero: true });
   const receiverUrls = [`http://127.0.0.1:${normalizedPort}/receiver`];
+  const receiverStatsUrls = receiverUrls.map((url) => `${url}?stats=1`);
   const senderUrls = addresses.map((address) => `ws://${address}:${normalizedPort}/ws/sender`);
 
   senderUrls.push(`ws://127.0.0.1:${normalizedPort}/ws/sender`);
@@ -41,6 +42,8 @@ function createSignalUrls(port, addresses = getLocalIPv4Addresses()) {
   return {
     receiverUrl: receiverUrls[0],
     receiverUrls,
+    receiverStatsUrl: receiverStatsUrls[0],
+    receiverStatsUrls,
     senderUrls,
   };
 }

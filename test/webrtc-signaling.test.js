@@ -22,6 +22,8 @@ test("creates WebRTC receiver and sender URLs", () => {
 
   assert.equal(urls.receiverUrl, "http://127.0.0.1:8787/receiver");
   assert.deepEqual(urls.receiverUrls, ["http://127.0.0.1:8787/receiver"]);
+  assert.equal(urls.receiverStatsUrl, "http://127.0.0.1:8787/receiver?stats=1");
+  assert.deepEqual(urls.receiverStatsUrls, ["http://127.0.0.1:8787/receiver?stats=1"]);
   assert.deepEqual(urls.senderUrls, [
     "ws://192.168.1.10:8787/ws/sender",
     "ws://127.0.0.1:8787/ws/sender",

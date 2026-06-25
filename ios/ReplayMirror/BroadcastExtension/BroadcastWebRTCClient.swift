@@ -3,6 +3,12 @@ import Foundation
 import WebRTC
 
 final class BroadcastWebRTCClient: NSObject {
+    private static let targetWidth: Int32 = 720
+    private static let targetHeight: Int32 = 1280
+    private static let targetFPS: Int32 = 60
+    private static let minBitrateBps = 4_000_000
+    private static let maxBitrateBps = 12_000_000
+
     private let queue = DispatchQueue(label: "mirrorphone.replaykit.webrtc")
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
@@ -29,7 +35,7 @@ final class BroadcastWebRTCClient: NSObject {
             let decoderFactory = RTCDefaultVideoDecoderFactory()
             let factory = RTCPeerConnectionFactory(encoderFactory: encoderFactory, decoderFactory: decoderFactory)
             let videoSource = factory.videoSource()
-            videoSource.adaptOutputFormat(toWidth: 720, height: 1280, fps: 30)
+            videoSource.adaptOutputFormat(toWidth: Self.targetWidth, height: Self.targetHeight, fps: Self.targetFPS)
 
             let capturer = RTCVideoCapturer(delegate: videoSource)
             let videoTrack = factory.videoTrack(with: videoSource, trackId: "screen0")
@@ -46,7 +52,9 @@ final class BroadcastWebRTCClient: NSObject {
                 return
             }
 
-            peerConnection.add(videoTrack, streamIds: ["mirrorphone"])
+            if let sender = peerConnection.add(videoTrack, streamIds: ["mirrorphone"]) {
+                self.configureVideoSender(sender)
+            }
 
             self.factory = factory
             self.videoSource = videoSource
@@ -189,6 +197,22 @@ final class BroadcastWebRTCClient: NSObject {
         }
 
         webSocket?.send(.string(text)) { _ in }
+    }
+
+    private func configureVideoSender(_ sender: RTCRtpSender) {
+        let parameters = sender.parameters
+        let encodings = parameters.encodings.isEmpty ? [RTCRtpEncodingParameters()] : parameters.encodings
+
+        for encoding in encodings {
+            encoding.isActive = true
+            encoding.minBitrateBps = NSNumber(value: Self.minBitrateBps)
+            encoding.maxBitrateBps = NSNumber(value: Self.maxBitrateBps)
+            encoding.maxFramerate = NSNumber(value: Self.targetFPS)
+            encoding.scaleResolutionDownBy = NSNumber(value: 1.0)
+        }
+
+        parameters.encodings = encodings
+        sender.parameters = parameters
     }
 }
 

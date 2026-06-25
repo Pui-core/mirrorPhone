@@ -66,7 +66,7 @@ Shared/               -> both targets
 ## Notes
 
 - The Broadcast Upload Extension should keep memory low. The prototype asks
-  WebRTC to adapt to 720x1280 at 30 fps.
+  WebRTC to adapt to 720x1280 at 60 fps and sets a higher sender bitrate.
 - The WebRTC signaling server is LAN-only and has no authentication. Use it on
   a trusted local network.
 - USB-only transport is not implemented in this prototype. First validate the

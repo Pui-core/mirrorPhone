@@ -35,7 +35,6 @@ let mirrorProcess = null;
 let tunnelProcess = null;
 let startToken = 0;
 
-app.disableHardwareAcceleration();
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
 app.commandLine.appendSwitch("disable-background-timer-throttling");
 app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
@@ -62,6 +61,8 @@ const state = {
     clients: { senders: 0, receivers: 0 },
     receiverUrl: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).receiverUrl,
     receiverUrls: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).receiverUrls,
+    receiverStatsUrl: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).receiverStatsUrl,
+    receiverStatsUrls: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).receiverStatsUrls,
     senderUrls: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).senderUrls,
     startedAt: null,
     error: "",
@@ -271,10 +272,11 @@ function createWebRtcWindow() {
     });
   }
 
-  webRtcWindow.loadURL(state.webRtc.receiverUrl);
+  const targetUrl = state.webRtc.receiverStatsUrl || `${state.webRtc.receiverUrl}?stats=1`;
+  webRtcWindow.loadURL(targetUrl);
   webRtcWindow.focus();
 
-  return state.webRtc.receiverUrl;
+  return targetUrl;
 }
 
 function updateStreamUrlFromGoIosLog(data) {

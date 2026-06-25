@@ -48,7 +48,36 @@ body {
   font-weight: 700;
 }
 
+.stats {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  min-width: 180px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: rgba(0, 0, 0, 0.62);
+  color: rgba(255, 255, 255, 0.9);
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: right;
+}
+
+.stats[data-rate="good"] {
+  color: #8df7bd;
+}
+
+.stats[data-rate="low"] {
+  color: #ffd27a;
+}
+
 .status[data-connected="true"] {
   opacity: 0;
   transition: opacity 600ms ease;
+}
+
+[hidden] {
+  display: none !important;
 }

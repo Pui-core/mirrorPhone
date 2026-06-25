@@ -1,9 +1,21 @@
 const remoteVideo = document.getElementById("remoteVideo");
 const statusText = document.getElementById("statusText");
+const statsText = document.getElementById("statsText");
 
 let socket = null;
 let peerConnection = null;
 let reconnectTimer = null;
+let statsTimer = null;
+let renderFps = null;
+let decodeFps = null;
+let frameCallbackToken = 0;
+
+const urlParams = new URLSearchParams(window.location.search);
+const statsEnabled = urlParams.get("stats") === "1";
+
+if (statsText) {
+  statsText.hidden = !statsEnabled;
+}
 
 function setStatus(message, connected = false) {
   statusText.textContent = message;
@@ -35,6 +47,7 @@ function closePeerConnection() {
     return;
   }
 
+  stopConnectionStats();
   peerConnection.onicecandidate = null;
   peerConnection.ontrack = null;
   peerConnection.onconnectionstatechange = null;
@@ -49,6 +62,8 @@ function createPeerConnection() {
     iceServers: [],
   });
 
+  startConnectionStats();
+
   peerConnection.onicecandidate = (event) => {
     if (event.candidate) {
       send({
@@ -61,6 +76,7 @@ function createPeerConnection() {
   peerConnection.ontrack = (event) => {
     const stream = event.streams[0] || new MediaStream([event.track]);
     remoteVideo.srcObject = stream;
+    startRenderStats();
     setStatus("Receiving ReplayKit WebRTC stream", true);
   };
 
@@ -77,6 +93,116 @@ function createPeerConnection() {
   };
 
   return peerConnection;
+}
+
+function formatFps(value) {
+  return Number.isFinite(value) ? value.toFixed(1).padStart(4, " ") : " -- ";
+}
+
+function updateStatsText() {
+  if (!statsEnabled || !statsText) {
+    return;
+  }
+
+  const width = remoteVideo.videoWidth || 0;
+  const height = remoteVideo.videoHeight || 0;
+  const size = width && height ? `${width}x${height}` : "waiting";
+  const bestFps = Math.max(renderFps || 0, decodeFps || 0);
+
+  statsText.dataset.rate = bestFps >= 55 ? "good" : "low";
+  statsText.textContent = `render ${formatFps(renderFps)} fps\n` +
+    `decode ${formatFps(decodeFps)} fps\n` +
+    size;
+}
+
+function startRenderStats() {
+  if (!statsEnabled || typeof remoteVideo.requestVideoFrameCallback !== "function") {
+    updateStatsText();
+    return;
+  }
+
+  frameCallbackToken += 1;
+  const token = frameCallbackToken;
+  let count = 0;
+  let lastTime = performance.now();
+
+  const handleFrame = (now) => {
+    if (token !== frameCallbackToken) {
+      return;
+    }
+
+    count += 1;
+
+    if (now - lastTime >= 1000) {
+      renderFps = (count * 1000) / (now - lastTime);
+      count = 0;
+      lastTime = now;
+      updateStatsText();
+    }
+
+    remoteVideo.requestVideoFrameCallback(handleFrame);
+  };
+
+  remoteVideo.requestVideoFrameCallback(handleFrame);
+}
+
+function startConnectionStats() {
+  if (!statsEnabled || statsTimer) {
+    return;
+  }
+
+  let lastDecodedFrames = null;
+  let lastStatsTime = performance.now();
+
+  statsTimer = setInterval(async () => {
+    if (!peerConnection) {
+      return;
+    }
+
+    const reports = await peerConnection.getStats();
+    const now = performance.now();
+
+    for (const report of reports.values()) {
+      const isInboundVideo = report.type === "inbound-rtp" &&
+        (report.kind === "video" || report.mediaType === "video") &&
+        !report.isRemote;
+
+      if (!isInboundVideo) {
+        continue;
+      }
+
+      if (Number.isFinite(report.framesPerSecond)) {
+        decodeFps = report.framesPerSecond;
+      } else if (Number.isFinite(report.framesDecoded)) {
+        if (lastDecodedFrames !== null) {
+          decodeFps = ((report.framesDecoded - lastDecodedFrames) * 1000) / (now - lastStatsTime);
+        }
+
+        lastDecodedFrames = report.framesDecoded;
+        lastStatsTime = now;
+      }
+
+      updateStatsText();
+      return;
+    }
+
+    updateStatsText();
+  }, 1000);
+
+  updateStatsText();
+}
+
+function stopConnectionStats() {
+  frameCallbackToken += 1;
+
+  if (statsTimer) {
+    clearInterval(statsTimer);
+    statsTimer = null;
+  }
+
+  renderFps = null;
+  decodeFps = null;
+  updateStatsText();
 }
 
 async function handleOffer(message) {

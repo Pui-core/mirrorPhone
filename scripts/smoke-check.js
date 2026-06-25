@@ -127,12 +127,12 @@ if (!goIosJs.includes("parseUsbIpdList") || !mainJs.includes("usbipd.exe")) {
   throw new Error("App must diagnose iPhones captured by usbipd");
 }
 
-if (
-  !mainJs.includes("app.disableHardwareAcceleration()") ||
-  !mainJs.includes("disable-frame-rate-limit") ||
-  !mainJs.includes("backgroundThrottling: false")
-) {
+if (!mainJs.includes("disable-frame-rate-limit") || !mainJs.includes("backgroundThrottling: false")) {
   throw new Error("Electron rendering throttling must be disabled for smoother capture");
+}
+
+if (mainJs.includes("app.disableHardwareAcceleration()")) {
+  throw new Error("Electron must keep hardware acceleration available for WebRTC 60fps preview");
 }
 
 if (

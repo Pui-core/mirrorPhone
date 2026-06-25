@@ -79,6 +79,9 @@ The receiver URL is usually:
 http://127.0.0.1:8787/receiver
 ```
 
+`RTC View` opens the same receiver with `?stats=1`, so you can check measured
+render/decode FPS without putting the overlay in OBS.
+
 The iPhone sender URL uses the Windows LAN IP:
 
 ```text
@@ -100,8 +103,11 @@ npm run check
 - One active mirror stream at a time.
 - No iPhone control input.
 - No audio capture.
-- Stream quality and frame rate still depend on `go-ios screenshot --stream`;
-  go-ios 1.2.0 does not expose an FPS option for this command.
+- MJPEG stream quality and frame rate still depend on `go-ios screenshot --stream`;
+  go-ios 1.2.0 does not expose an FPS option for that command.
+- ReplayKit/WebRTC requests 720x1280 at 60 fps with a higher video bitrate, but
+  the actual result still depends on ReplayKit, the iPhone encoder, LAN quality,
+  Chromium/WebRTC decode, and OBS Browser Source settings.
 - ReplayKit/WebRTC mode is an experimental prototype and needs the iOS
   ReplayMirror app/extension installed before it can send frames.
 
