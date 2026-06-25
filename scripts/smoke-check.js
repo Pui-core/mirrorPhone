@@ -43,6 +43,7 @@ if (tunnelArgs.join(" ") !== "tunnel start --userspace --pair-record-path=C:/pai
 const batchLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.bat"), "utf8");
 const powershellLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.ps1"), "utf8");
 const goIosInstaller = fs.readFileSync(path.join(root, "scripts/install-go-ios.ps1"), "utf8");
+const goIosJs = fs.readFileSync(path.join(root, "src/main/go-ios.js"), "utf8");
 const mainJs = fs.readFileSync(path.join(root, "src/main/main.js"), "utf8");
 const preloadJs = fs.readFileSync(path.join(root, "src/preload/preload.js"), "utf8");
 const rendererHtml = fs.readFileSync(path.join(root, "src/renderer/index.html"), "utf8");
@@ -66,6 +67,10 @@ if (!powershellLauncher.includes("MIRRORPHONE_IOS_COMMAND")) {
 
 if (!goIosInstaller.includes("go-ios-win.zip")) {
   throw new Error("go-ios installer must target the Windows go-ios archive");
+}
+
+if (!mainJs.includes("normalizeCommand(options.command)") || !goIosJs.includes("findBundledGoIosCommand")) {
+  throw new Error("App must auto-detect bundled go-ios before falling back to PATH");
 }
 
 if (!gitignore.includes("selfIdentity.plist")) {

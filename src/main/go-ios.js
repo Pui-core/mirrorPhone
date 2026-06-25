@@ -1,11 +1,29 @@
-const DEFAULT_COMMAND = process.env.MIRRORPHONE_IOS_COMMAND || "ios";
+const fs = require("node:fs");
+const path = require("node:path");
+
 const DEFAULT_PORT = 3344;
 const MIN_PORT = 1024;
 const MAX_PORT = 65535;
 
+function findBundledGoIosCommand(appRoot = path.resolve(__dirname, "../..")) {
+  const candidates = [
+    path.join(appRoot, "vendor", "go-ios", "ios.exe"),
+    path.join(appRoot, "vendor", "go-ios", "ios"),
+  ];
+
+  return candidates.find((candidate) => fs.existsSync(candidate)) || "";
+}
+
+const DEFAULT_COMMAND = process.env.MIRRORPHONE_IOS_COMMAND || findBundledGoIosCommand() || "ios";
+
 function normalizeCommand(value) {
   const command = String(value || "").trim();
-  return command || DEFAULT_COMMAND;
+
+  if (!command || (command === "ios" && DEFAULT_COMMAND !== "ios")) {
+    return DEFAULT_COMMAND;
+  }
+
+  return command;
 }
 
 function normalizePort(value) {
@@ -125,6 +143,7 @@ module.exports = {
   buildTunnelStartArgs,
   createDeviceLabel,
   createStreamUrl,
+  findBundledGoIosCommand,
   normalizeUdid,
   normalizeCommand,
   normalizePort,

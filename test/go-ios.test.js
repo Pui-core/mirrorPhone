@@ -1,5 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const {
   DEFAULT_COMMAND,
   DEFAULT_PORT,
@@ -9,6 +12,7 @@ const {
   buildTunnelListArgs,
   buildTunnelStartArgs,
   createStreamUrl,
+  findBundledGoIosCommand,
   normalizeUdid,
   normalizeCommand,
   normalizePort,
@@ -18,7 +22,23 @@ const {
 
 test("normalizes go-ios command", () => {
   assert.equal(normalizeCommand(""), DEFAULT_COMMAND);
+  assert.equal(normalizeCommand("ios"), DEFAULT_COMMAND);
   assert.equal(normalizeCommand("  C:/tools/ios.exe  "), "C:/tools/ios.exe");
+});
+
+test("finds bundled go-ios command", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mirrorphone-go-ios-"));
+  const goIosDir = path.join(tmp, "vendor", "go-ios");
+  const goIosPath = path.join(goIosDir, "ios.exe");
+
+  fs.mkdirSync(goIosDir, { recursive: true });
+  fs.writeFileSync(goIosPath, "");
+
+  try {
+    assert.equal(findBundledGoIosCommand(tmp), goIosPath);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test("normalizes stream ports", () => {

@@ -24,8 +24,9 @@ renders the MJPEG stream inside an Electron app.
 
 The Windows launchers automatically download `go-ios` into
 `vendor\go-ios\ios.exe` and pass that absolute path to the app. If you launch
-with `npm start` directly instead, install `go-ios` yourself and put `ios.exe`
-on PATH, or paste the full path into the app's command field.
+with `npm start` directly instead, the app also checks `vendor\go-ios\ios.exe`
+before falling back to `ios` on PATH. You can still paste a different full path
+into the app's command field.
 
 ## Run
 
