@@ -140,6 +140,10 @@ npm run check
 - If ReplayKit/WebRTC cannot connect, make sure `Copy iPhone` uses the normal
   Windows LAN address, not Tailscale, WSL, Hyper-V, VirtualBox, Bluetooth, or
   `169.254.x.x`. Test `http://<that-ip>:8787/health` from iPhone Safari first.
+- If `ReplayMirrorBroadcast` does not appear in the iPhone Broadcast list,
+  reinstall the latest ReplayMirror build. The Broadcast Upload Extension must
+  declare `RPBroadcastProcessModeSampleBuffer` in its appex Info.plist before
+  iOS lists it as a broadcast target.
 - If the device does not appear, open Apple Devices or iTunes once, connect the
   iPhone by USB, unlock it, and tap Trust.
 - If the stream starts but the preview is blank, open the stream URL in a

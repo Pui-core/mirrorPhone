@@ -67,6 +67,10 @@ Shared/               -> both targets
 
 - The Broadcast Upload Extension should keep memory low. The prototype asks
   WebRTC to adapt to 720x1280 at 60 fps and sets a higher sender bitrate.
+- `ReplayMirrorBroadcast` must include
+  `NSExtension.NSExtensionAttributes.RPBroadcastProcessMode =
+  RPBroadcastProcessModeSampleBuffer`; otherwise iOS may not show it in the
+  Broadcast picker.
 - The WebRTC signaling server is LAN-only and has no authentication. Use it on
   a trusted local network.
 - USB-only transport is not implemented in this prototype. First validate the

@@ -21,6 +21,7 @@ const requiredFiles = [
   "ios/ReplayMirror/README.md",
   "ios/ReplayMirror/project.yml",
   "ios/ReplayMirror/HostApp/ContentView.swift",
+  "ios/ReplayMirror/BroadcastExtension/Info.plist",
   "ios/ReplayMirror/BroadcastExtension/BroadcastWebRTCClient.swift",
   "ios/ReplayMirror/BroadcastExtension/SampleHandler.swift",
   "ios/ReplayMirror/Shared/MirrorSettings.swift",
@@ -66,6 +67,10 @@ const obsHtml = fs.readFileSync(path.join(root, "src/renderer/obs.html"), "utf8"
 const obsJs = fs.readFileSync(path.join(root, "src/renderer/obs.js"), "utf8");
 const receiverHtml = fs.readFileSync(path.join(root, "src/webrtc/receiver.html"), "utf8");
 const receiverJs = fs.readFileSync(path.join(root, "src/webrtc/receiver.js"), "utf8");
+const iosBroadcastInfoPlist = fs.readFileSync(
+  path.join(root, "ios/ReplayMirror/BroadcastExtension/Info.plist"),
+  "utf8"
+);
 const iosBroadcastClient = fs.readFileSync(
   path.join(root, "ios/ReplayMirror/BroadcastExtension/BroadcastWebRTCClient.swift"),
   "utf8"
@@ -193,6 +198,14 @@ if (
   !iosBroadcastClient.includes("RTCVideoFrame")
 ) {
   throw new Error("iOS ReplayKit prototype must feed CMSampleBuffer video into WebRTC");
+}
+
+if (
+  !iosBroadcastInfoPlist.includes("com.apple.broadcast-services-upload") ||
+  !iosBroadcastInfoPlist.includes("NSExtensionAttributes") ||
+  !iosBroadcastInfoPlist.includes("RPBroadcastProcessModeSampleBuffer")
+) {
+  throw new Error("ReplayMirrorBroadcast must declare RPBroadcastProcessModeSampleBuffer to appear in iOS Broadcast");
 }
 
 console.log("mirrorPhone smoke check passed");
