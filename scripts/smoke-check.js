@@ -8,6 +8,9 @@ const requiredFiles = [
   "src/main/go-ios.js",
   "src/preload/preload.js",
   "src/renderer/index.html",
+  "src/renderer/obs.css",
+  "src/renderer/obs.html",
+  "src/renderer/obs.js",
   "src/renderer/renderer.js",
   "src/renderer/styles.css",
   "scripts/install-go-ios.ps1",
@@ -48,6 +51,8 @@ const mainJs = fs.readFileSync(path.join(root, "src/main/main.js"), "utf8");
 const preloadJs = fs.readFileSync(path.join(root, "src/preload/preload.js"), "utf8");
 const rendererHtml = fs.readFileSync(path.join(root, "src/renderer/index.html"), "utf8");
 const rendererJs = fs.readFileSync(path.join(root, "src/renderer/renderer.js"), "utf8");
+const obsHtml = fs.readFileSync(path.join(root, "src/renderer/obs.html"), "utf8");
+const obsJs = fs.readFileSync(path.join(root, "src/renderer/obs.js"), "utf8");
 
 if (!batchLauncher.includes("node \"%ELECTRON_INSTALL_JS%\"")) {
   throw new Error("Batch launcher must call Electron install.js directly");
@@ -99,6 +104,36 @@ if (!rendererHtml.includes("deviceSelect") || !rendererJs.includes("selectedUdid
 
 if (!goIosJs.includes("parseUsbIpdList") || !mainJs.includes("usbipd.exe")) {
   throw new Error("App must diagnose iPhones captured by usbipd");
+}
+
+if (
+  !mainJs.includes("app.disableHardwareAcceleration()") ||
+  !mainJs.includes("disable-frame-rate-limit") ||
+  !mainJs.includes("backgroundThrottling: false")
+) {
+  throw new Error("Electron rendering throttling must be disabled for smoother capture");
+}
+
+if (
+  !mainJs.includes("mirror:open-obs-window") ||
+  !preloadJs.includes("openObsWindow") ||
+  !rendererHtml.includes("obsButton") ||
+  !obsHtml.includes("mirrorPhone OBS Capture") ||
+  !obsJs.includes("obsStream")
+) {
+  throw new Error("OBS capture window support must be wired through main, preload, and renderer");
+}
+
+if (
+  !mainJs.includes("mirror:copy-stream-url") ||
+  !preloadJs.includes("copyStreamUrl") ||
+  !rendererHtml.includes("copyUrlButton")
+) {
+  throw new Error("Renderer must expose stream URL copy support for OBS Browser Source");
+}
+
+if (!rendererHtml.includes("previewEnabledInput") || !rendererJs.includes("previewEnabledInput")) {
+  throw new Error("Renderer must allow pausing the in-app preview while OBS captures");
 }
 
 console.log("mirrorPhone smoke check passed");

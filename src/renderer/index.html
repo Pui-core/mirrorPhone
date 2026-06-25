@@ -58,11 +58,21 @@
             <button id="openButton" class="secondary" type="button" title="Open MJPEG stream in the default browser">
               Open
             </button>
+            <button id="copyUrlButton" class="secondary" type="button" title="Copy MJPEG URL for OBS Browser Source">
+              Copy URL
+            </button>
+            <button id="obsButton" class="secondary" type="button" title="Open a clean window for OBS Window Capture">
+              OBS
+            </button>
           </div>
 
           <label class="toggle-row" for="autoTunnelInput">
             <input id="autoTunnelInput" type="checkbox" checked />
             <span>Auto tunnel for iOS 17+</span>
+          </label>
+          <label class="toggle-row" for="previewEnabledInput">
+            <input id="previewEnabledInput" type="checkbox" checked />
+            <span>In-app preview</span>
           </label>
 
           <div class="info-panel">
@@ -95,7 +105,7 @@
             <div class="phone-screen" id="phoneScreen">
               <div class="empty-state" id="emptyState">
                 <span class="empty-icon">USB</span>
-                <p>Connect an iPhone, trust this PC, then start the stream.</p>
+                <p id="emptyMessage">Connect an iPhone, trust this PC, then start the stream.</p>
               </div>
               <img id="streamImage" alt="iPhone screen stream" />
             </div>

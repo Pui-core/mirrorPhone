@@ -6,7 +6,10 @@ const checkButton = document.getElementById("checkButton");
 const startButton = document.getElementById("startButton");
 const stopButton = document.getElementById("stopButton");
 const openButton = document.getElementById("openButton");
+const copyUrlButton = document.getElementById("copyUrlButton");
+const obsButton = document.getElementById("obsButton");
 const autoTunnelInput = document.getElementById("autoTunnelInput");
+const previewEnabledInput = document.getElementById("previewEnabledInput");
 const clearLogButton = document.getElementById("clearLogButton");
 const statusPill = document.getElementById("statusPill");
 const statusText = document.getElementById("statusText");
@@ -17,6 +20,7 @@ const startedAt = document.getElementById("startedAt");
 const diagnosticsLog = document.getElementById("diagnosticsLog");
 const streamImage = document.getElementById("streamImage");
 const emptyState = document.getElementById("emptyState");
+const emptyMessage = document.getElementById("emptyMessage");
 
 let localLog = [];
 let currentState = null;
@@ -97,6 +101,8 @@ function clearStreamSource() {
 
 function renderState(state) {
   currentState = state;
+  const canUseStream = Boolean(state.streamReady && state.streamUrl);
+  const previewEnabled = Boolean(previewEnabledInput.checked);
 
   commandInput.value = state.command || commandInput.value;
   portInput.value = state.port || portInput.value;
@@ -121,9 +127,11 @@ function renderState(state) {
 
   stopButton.disabled = !state.running;
   startButton.disabled = Boolean(state.running);
-  openButton.disabled = !state.streamUrl;
+  openButton.disabled = !canUseStream;
+  copyUrlButton.disabled = !canUseStream;
+  obsButton.disabled = !canUseStream;
 
-  if (state.running && state.streamReady && state.streamUrl) {
+  if (state.running && canUseStream && previewEnabled) {
     emptyState.hidden = true;
     streamImage.hidden = false;
     setStreamSource(state.streamUrl);
@@ -131,6 +139,10 @@ function renderState(state) {
     streamImage.hidden = true;
     clearStreamSource();
     emptyState.hidden = false;
+    emptyMessage.textContent =
+      state.running && canUseStream && !previewEnabled
+        ? "In-app preview is paused."
+        : "Connect an iPhone, trust this PC, then start the stream.";
   }
 
   if (state.error && state.error !== lastError) {
@@ -215,6 +227,29 @@ openButton.addEventListener("click", async () => {
   }
 
   await window.mirrorPhone.openStream(currentState.streamUrl);
+});
+
+copyUrlButton.addEventListener("click", async () => {
+  if (!currentState?.streamUrl) {
+    return;
+  }
+
+  const result = await window.mirrorPhone.copyStreamUrl(currentState.streamUrl);
+  appendLocalLog(`Copied stream URL: ${result.url}`);
+});
+
+obsButton.addEventListener("click", async () => {
+  if (!currentState?.streamUrl) {
+    return;
+  }
+
+  const result = await window.mirrorPhone.openObsWindow(currentState.streamUrl);
+  appendLocalLog(`Opened OBS capture window: ${result.url}`);
+});
+
+previewEnabledInput.addEventListener("change", () => {
+  appendLocalLog(previewEnabledInput.checked ? "In-app preview enabled." : "In-app preview paused.");
+  renderState(currentState || {});
 });
 
 clearLogButton.addEventListener("click", () => {

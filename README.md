@@ -12,6 +12,8 @@ renders the MJPEG stream inside an Electron app.
   17+ devices.
 - List connected iPhones and target the selected device by UDID.
 - Render the stream from `http://127.0.0.1:<port>/`.
+- Copy the local MJPEG URL for OBS Browser Source.
+- Open a clean black OBS capture window without app controls or diagnostics.
 - Check whether the `ios` command can list devices.
 - Show process output and errors in the app.
 
@@ -50,6 +52,12 @@ Use Refresh in the iPhone device field to list connected devices. Pick the
 device to mirror, then Start. The app passes the selected UDID to both
 `go-ios tunnel start` and `go-ios screenshot --stream`.
 
+For OBS, click OBS after the stream status becomes Streaming, then add a Window
+Capture source for the `mirrorPhone OBS Capture` window. You can also click
+Copy URL and use the copied `http://127.0.0.1:<port>/` URL as an OBS Browser
+Source. For the best frame rate, turn off In-app preview when OBS is the only
+viewer you need.
+
 ## Validate
 
 ```bash
@@ -62,8 +70,8 @@ npm run check
 - One active mirror stream at a time.
 - No iPhone control input.
 - No audio capture.
-- No bundled `go-ios` binary yet.
-- Stream quality and frame rate depend on `go-ios screenshot --stream`.
+- Stream quality and frame rate still depend on `go-ios screenshot --stream`;
+  go-ios 1.2.0 does not expose an FPS option for this command.
 
 ## Troubleshooting
 
@@ -82,6 +90,9 @@ npm run check
   and `client disconnected`, restart the app with the latest build. The preview
   keeps one stable MJPEG image connection and only reconnects when go-ios reports
   a different stream URL.
+- If OBS lowers the frame rate, avoid using both the app preview and an OBS
+  Browser Source at the same time. Turn off In-app preview or capture the app
+  window directly so go-ios has fewer MJPEG clients to serve.
 - If the device does not appear, open Apple Devices or iTunes once, connect the
   iPhone by USB, unlock it, and tap Trust.
 - If the stream starts but the preview is blank, open the stream URL in a

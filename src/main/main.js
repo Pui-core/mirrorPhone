@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, clipboard, ipcMain, shell } = require("electron");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
@@ -21,9 +21,17 @@ const {
 } = require("./go-ios");
 
 let mainWindow;
+let obsWindow;
+let obsWindowUrl = "";
 let mirrorProcess = null;
 let tunnelProcess = null;
 let startToken = 0;
+
+app.disableHardwareAcceleration();
+app.commandLine.appendSwitch("disable-renderer-backgrounding");
+app.commandLine.appendSwitch("disable-background-timer-throttling");
+app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
+app.commandLine.appendSwitch("disable-frame-rate-limit");
 
 const state = {
   running: false,
@@ -63,6 +71,72 @@ function normalizeGoIosStreamUrl(url) {
   }
 
   return String(url).replace("http://0.0.0.0:", "http://127.0.0.1:");
+}
+
+function normalizeLocalStreamTarget(url) {
+  const target = String(url || "").trim();
+
+  if (!target.startsWith("http://127.0.0.1:")) {
+    throw new Error("Only local mirror stream URLs can be used.");
+  }
+
+  return target;
+}
+
+function loadObsWindowUrl(targetUrl) {
+  if (!obsWindow || obsWindow.isDestroyed()) {
+    return;
+  }
+
+  obsWindowUrl = targetUrl || "";
+  obsWindow.loadFile(path.join(__dirname, "../renderer/obs.html"), {
+    query: obsWindowUrl ? { streamUrl: obsWindowUrl } : {},
+  });
+}
+
+function syncObsWindow() {
+  if (!obsWindow || obsWindow.isDestroyed()) {
+    return;
+  }
+
+  const nextUrl = state.running && state.streamReady && state.streamUrl ? state.streamUrl : "";
+
+  if (nextUrl !== obsWindowUrl) {
+    loadObsWindowUrl(nextUrl);
+  }
+}
+
+function createObsWindow(url) {
+  const target = normalizeLocalStreamTarget(url || state.streamUrl);
+
+  if (!obsWindow || obsWindow.isDestroyed()) {
+    obsWindow = new BrowserWindow({
+      width: 430,
+      height: 900,
+      minWidth: 240,
+      minHeight: 320,
+      title: "mirrorPhone OBS Capture",
+      backgroundColor: "#000000",
+      autoHideMenuBar: true,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false,
+        backgroundThrottling: false,
+      },
+    });
+
+    obsWindow.setMenuBarVisibility(false);
+    obsWindow.on("closed", () => {
+      obsWindow = null;
+      obsWindowUrl = "";
+    });
+  }
+
+  loadObsWindowUrl(target);
+  obsWindow.focus();
+
+  return target;
 }
 
 function updateStreamUrlFromGoIosLog(data) {
@@ -109,6 +183,8 @@ function snapshot() {
 }
 
 function broadcastState() {
+  syncObsWindow();
+
   if (!mainWindow || mainWindow.isDestroyed()) {
     return;
   }
@@ -530,6 +606,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      backgroundThrottling: false,
     },
   });
 
@@ -543,13 +620,17 @@ app.whenReady().then(() => {
   ipcMain.handle("mirror:check-device", (_event, options) => checkDevice(options));
   ipcMain.handle("mirror:list-devices", (_event, options) => listDevices(options));
   ipcMain.handle("mirror:open-stream", (_event, url) => {
-    const target = String(url || state.streamUrl || "");
-
-    if (!target.startsWith("http://127.0.0.1:")) {
-      throw new Error("Only local mirror stream URLs can be opened.");
-    }
-
+    const target = normalizeLocalStreamTarget(url || state.streamUrl);
     return shell.openExternal(target);
+  });
+  ipcMain.handle("mirror:copy-stream-url", (_event, url) => {
+    const target = normalizeLocalStreamTarget(url || state.streamUrl);
+    clipboard.writeText(target);
+    return { ok: true, url: target };
+  });
+  ipcMain.handle("mirror:open-obs-window", (_event, url) => {
+    const target = createObsWindow(url || state.streamUrl);
+    return { ok: true, url: target };
   });
 
   createWindow();
