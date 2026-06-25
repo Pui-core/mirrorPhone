@@ -28,7 +28,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -169,7 +170,8 @@ label {
   font-weight: 700;
 }
 
-input {
+input,
+select {
   width: 100%;
   min-height: 40px;
   border: 1px solid var(--line);
@@ -182,6 +184,22 @@ input {
 input:focus {
   border-color: var(--accent);
   outline: 3px solid rgba(13, 148, 136, 0.14);
+}
+
+select:focus {
+  border-color: var(--accent);
+  outline: 3px solid rgba(13, 148, 136, 0.14);
+}
+
+.device-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.device-row button {
+  min-width: 78px;
+  padding: 0 10px;
 }
 
 .button-grid {

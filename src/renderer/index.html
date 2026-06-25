@@ -26,6 +26,18 @@
             <input id="commandInput" spellcheck="false" value="ios" />
           </div>
 
+          <div class="field-group">
+            <label for="deviceSelect">iPhone device</label>
+            <div class="device-row">
+              <select id="deviceSelect">
+                <option value="">Auto detect first device</option>
+              </select>
+              <button id="refreshDevicesButton" class="secondary" type="button" title="Refresh connected devices">
+                Refresh
+              </button>
+            </div>
+          </div>
+
           <div class="field-row">
             <div class="field-group">
               <label for="portInput">Stream port</label>
@@ -57,6 +69,10 @@
             <div class="metric">
               <span>Stream URL</span>
               <strong id="streamUrl">http://127.0.0.1:3344/</strong>
+            </div>
+            <div class="metric">
+              <span>Device</span>
+              <strong id="selectedDevice">Auto</strong>
             </div>
             <div class="metric">
               <span>Tunnel</span>

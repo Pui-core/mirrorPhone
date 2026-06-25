@@ -1,4 +1,6 @@
 const commandInput = document.getElementById("commandInput");
+const deviceSelect = document.getElementById("deviceSelect");
+const refreshDevicesButton = document.getElementById("refreshDevicesButton");
 const portInput = document.getElementById("portInput");
 const checkButton = document.getElementById("checkButton");
 const startButton = document.getElementById("startButton");
@@ -9,6 +11,7 @@ const clearLogButton = document.getElementById("clearLogButton");
 const statusPill = document.getElementById("statusPill");
 const statusText = document.getElementById("statusText");
 const streamUrl = document.getElementById("streamUrl");
+const selectedDevice = document.getElementById("selectedDevice");
 const tunnelStatus = document.getElementById("tunnelStatus");
 const startedAt = document.getElementById("startedAt");
 const diagnosticsLog = document.getElementById("diagnosticsLog");
@@ -19,6 +22,8 @@ let localLog = [];
 let currentState = null;
 let lastError = "";
 let currentStreamUrl = "";
+let deviceSelectionTouched = false;
+let userSelectedUdid = "";
 
 function appendLocalLog(line) {
   localLog.push(`[ui] ${line}`);
@@ -42,6 +47,31 @@ function renderLog() {
   const processLog = currentState?.output || [];
   diagnosticsLog.textContent = [...processLog, ...localLog].slice(-100).join("\n");
   diagnosticsLog.scrollTop = diagnosticsLog.scrollHeight;
+}
+
+function renderDeviceOptions(state) {
+  const devices = Array.isArray(state.devices) ? state.devices : [];
+  const preferredUdid = deviceSelectionTouched ? userSelectedUdid : state.selectedUdid || "";
+
+  deviceSelect.replaceChildren();
+
+  const autoOption = document.createElement("option");
+  autoOption.value = "";
+  autoOption.textContent = devices.length ? "Auto detect first device" : "No devices found";
+  deviceSelect.append(autoOption);
+
+  for (const device of devices) {
+    const option = document.createElement("option");
+    option.value = device.udid;
+    option.textContent = device.label || device.udid;
+    deviceSelect.append(option);
+  }
+
+  const selected = devices.find((device) => device.udid === preferredUdid);
+  deviceSelect.value = selected ? selected.udid : "";
+  selectedDevice.textContent = selected ? selected.label || selected.udid : "Auto";
+  deviceSelect.disabled = Boolean(state.running);
+  refreshDevicesButton.disabled = Boolean(state.running);
 }
 
 function setStreamSource(nextUrl) {
@@ -71,6 +101,7 @@ function renderState(state) {
   commandInput.value = state.command || commandInput.value;
   portInput.value = state.port || portInput.value;
   streamUrl.textContent = state.streamUrl;
+  renderDeviceOptions(state);
   tunnelStatus.textContent = state.tunnelReady
     ? "Ready"
     : state.tunnelRunning
@@ -117,7 +148,27 @@ function getOptions() {
     command: commandInput.value,
     port: portInput.value,
     autoTunnel: autoTunnelInput.checked,
+    selectedUdid: deviceSelectionTouched ? userSelectedUdid : deviceSelect.value,
   };
+}
+
+async function refreshDevices({ silent = false } = {}) {
+  if (!silent) {
+    appendLocalLog("Refreshing connected devices.");
+  }
+
+  const result = await window.mirrorPhone.listDevices(getOptions());
+
+  if (!silent) {
+    appendLocalLog(result.message);
+  }
+
+  if (result.output && !silent) {
+    localLog.push(result.output);
+    renderLog();
+  }
+
+  return result;
 }
 
 checkButton.addEventListener("click", async () => {
@@ -129,6 +180,16 @@ checkButton.addEventListener("click", async () => {
     localLog.push(result.output);
     renderLog();
   }
+});
+
+refreshDevicesButton.addEventListener("click", () => {
+  refreshDevices();
+});
+
+deviceSelect.addEventListener("change", () => {
+  deviceSelectionTouched = true;
+  userSelectedUdid = deviceSelect.value;
+  renderDeviceOptions(currentState || {});
 });
 
 startButton.addEventListener("click", async () => {
@@ -155,4 +216,7 @@ clearLogButton.addEventListener("click", () => {
 });
 
 window.mirrorPhone.onState(renderState);
-window.mirrorPhone.getState().then(renderState);
+window.mirrorPhone.getState().then((state) => {
+  renderState(state);
+  refreshDevices({ silent: true });
+});

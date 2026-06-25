@@ -10,6 +10,7 @@ renders the MJPEG stream inside an Electron app.
 - Start and stop a local `go-ios` screenshot stream.
 - Start a `go-ios tunnel start --userspace` process before streaming for iOS
   17+ devices.
+- List connected iPhones and target the selected device by UDID.
 - Render the stream from `http://127.0.0.1:<port>/`.
 - Check whether the `ios` command can list devices.
 - Show process output and errors in the app.
@@ -44,6 +45,10 @@ Electron's installer for `win32` before starting the app.
 
 The launchers also install `vendor\go-ios\ios.exe` when it is missing.
 
+Use Refresh in the iPhone device field to list connected devices. Pick the
+device to mirror, then Start. The app passes the selected UDID to both
+`go-ios tunnel start` and `go-ios screenshot --stream`.
+
 ## Validate
 
 ```bash
@@ -53,7 +58,7 @@ npm run check
 
 ## Current MVP Limits
 
-- Single-device happy path.
+- One active mirror stream at a time.
 - No iPhone control input.
 - No audio capture.
 - No bundled `go-ios` binary yet.

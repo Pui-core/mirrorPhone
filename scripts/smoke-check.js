@@ -44,6 +44,8 @@ const batchLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.bat"), 
 const powershellLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.ps1"), "utf8");
 const goIosInstaller = fs.readFileSync(path.join(root, "scripts/install-go-ios.ps1"), "utf8");
 const mainJs = fs.readFileSync(path.join(root, "src/main/main.js"), "utf8");
+const preloadJs = fs.readFileSync(path.join(root, "src/preload/preload.js"), "utf8");
+const rendererHtml = fs.readFileSync(path.join(root, "src/renderer/index.html"), "utf8");
 const rendererJs = fs.readFileSync(path.join(root, "src/renderer/renderer.js"), "utf8");
 
 if (!batchLauncher.includes("node \"%ELECTRON_INSTALL_JS%\"")) {
@@ -80,6 +82,14 @@ if (!rendererJs.includes("currentStreamUrl") || !rendererJs.includes("setStreamS
 
 if (!mainJs.includes("streamReady = true") || !rendererJs.includes("state.streamReady")) {
   throw new Error("Preview must wait for go-ios to report that the MJPEG server is ready");
+}
+
+if (!preloadJs.includes("listDevices") || !mainJs.includes("mirror:list-devices")) {
+  throw new Error("Device list IPC must be exposed to the renderer");
+}
+
+if (!rendererHtml.includes("deviceSelect") || !rendererJs.includes("selectedUdid")) {
+  throw new Error("Renderer must expose selected iPhone device controls");
 }
 
 console.log("mirrorPhone smoke check passed");

@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("mirrorPhone", {
   start: (options) => ipcRenderer.invoke("mirror:start", options),
   stop: () => ipcRenderer.invoke("mirror:stop"),
   checkDevice: (options) => ipcRenderer.invoke("mirror:check-device", options),
+  listDevices: (options) => ipcRenderer.invoke("mirror:list-devices", options),
   openStream: (url) => ipcRenderer.invoke("mirror:open-stream", url),
   onState: (callback) => {
     const listener = (_event, state) => callback(state);
@@ -12,4 +13,3 @@ contextBridge.exposeInMainWorld("mirrorPhone", {
     return () => ipcRenderer.removeListener("mirror:state", listener);
   },
 });
-

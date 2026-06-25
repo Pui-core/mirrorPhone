@@ -5,13 +5,18 @@ const fs = require("node:fs");
 const {
   DEFAULT_COMMAND,
   DEFAULT_PORT,
+  buildDeviceNameArgs,
   buildDeviceListArgs,
   buildStreamArgs,
   buildTunnelListArgs,
   buildTunnelStartArgs,
+  createDeviceLabel,
   createStreamUrl,
   normalizeCommand,
   normalizePort,
+  normalizeUdid,
+  parseDeviceList,
+  parseDeviceName,
 } = require("./go-ios");
 
 let mainWindow;
@@ -25,6 +30,8 @@ const state = {
   port: DEFAULT_PORT,
   streamUrl: createStreamUrl(DEFAULT_PORT),
   streamReady: false,
+  selectedUdid: "",
+  devices: [],
   startedAt: null,
   tunnelRunning: false,
   tunnelReady: false,
@@ -194,9 +201,96 @@ function runGoIos(command, args, timeoutMs = 5000) {
   });
 }
 
-async function waitForTunnelReady(command) {
+async function hydrateDeviceNames(command, devices) {
+  const hydratedDevices = [];
+
+  for (const device of devices) {
+    let name = device.name;
+
+    if (!name) {
+      const result = await runGoIos(command, buildDeviceNameArgs(device.udid), 3000);
+
+      if (result.ok && result.stdout.trim()) {
+        try {
+          name = parseDeviceName(result.stdout);
+        } catch {
+          name = "";
+        }
+      }
+    }
+
+    const hydratedDevice = {
+      ...device,
+      name,
+    };
+
+    hydratedDevices.push({
+      ...hydratedDevice,
+      label: createDeviceLabel(hydratedDevice),
+    });
+  }
+
+  return hydratedDevices;
+}
+
+async function listDevices(options = {}) {
+  const command = normalizeCommand(options.command);
+
+  state.command = command;
+
+  const result = await runGoIos(command, buildDeviceListArgs({ details: true }), 6000);
+  const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join("\n");
+
+  if (!result.ok) {
+    const commandMissing = result.message.includes("ENOENT");
+    let message = `go-ios exited while listing devices: ${result.message}`;
+
+    if (commandMissing) {
+      message = `Could not find "${command}". Install go-ios and add ios.exe to PATH.`;
+    } else if (result.message === "Timed out") {
+      message = "Timed out while listing devices.";
+    }
+
+    return {
+      ok: false,
+      devices: state.devices,
+      message,
+      output,
+    };
+  }
+
+  try {
+    state.devices = await hydrateDeviceNames(command, parseDeviceList(result.stdout));
+  } catch (error) {
+    return {
+      ok: false,
+      devices: state.devices,
+      message: `Could not parse go-ios device list: ${error.message}`,
+      output,
+    };
+  }
+
+  if (!state.devices.some((device) => device.udid === state.selectedUdid)) {
+    state.selectedUdid = state.devices[0]?.udid || "";
+  }
+
+  broadcastState();
+
+  return {
+    ok: true,
+    devices: state.devices,
+    selectedUdid: state.selectedUdid,
+    message:
+      state.devices.length === 1
+        ? "1 connected device found."
+        : `${state.devices.length} connected devices found.`,
+    output,
+  };
+}
+
+async function waitForTunnelReady(command, selectedUdid) {
   for (let attempt = 0; attempt < 12; attempt += 1) {
-    const result = await runGoIos(command, buildTunnelListArgs(), 3000);
+    const result = await runGoIos(command, buildTunnelListArgs(selectedUdid), 3000);
     const output = `${result.stdout}\n${result.stderr}`;
 
     if (result.ok && output.includes("UserspaceTUN")) {
@@ -212,13 +306,13 @@ async function waitForTunnelReady(command) {
   return false;
 }
 
-async function startTunnel(command) {
+async function startTunnel(command, selectedUdid) {
   if (tunnelProcess) {
     return;
   }
 
   const pairRecordPath = getPairRecordPath();
-  const args = buildTunnelStartArgs(pairRecordPath);
+  const args = buildTunnelStartArgs(pairRecordPath, selectedUdid);
 
   state.tunnelRunning = true;
   state.tunnelReady = false;
@@ -257,7 +351,7 @@ async function startTunnel(command) {
   });
 
   await delay(1200);
-  await waitForTunnelReady(command);
+  await waitForTunnelReady(command, selectedUdid);
 }
 
 async function startMirror(options = {}) {
@@ -269,21 +363,31 @@ async function startMirror(options = {}) {
 
   const command = normalizeCommand(options.command);
   const port = normalizePort(options.port);
-  const args = buildStreamArgs(port);
+  const selectedDeviceOption = Object.prototype.hasOwnProperty.call(options, "selectedUdid")
+    ? options.selectedUdid
+    : state.selectedUdid;
+  const selectedUdid = normalizeUdid(selectedDeviceOption);
+  const args = buildStreamArgs(port, selectedUdid);
 
   state.command = command;
   state.port = port;
   state.streamUrl = createStreamUrl(port);
   state.streamReady = false;
+  state.selectedUdid = selectedUdid;
   state.running = true;
   state.startedAt = new Date().toISOString();
   state.exitCode = null;
   state.error = "";
   state.output = [`[app] Starting: ${command} ${args.join(" ")}`];
+
+  if (selectedUdid) {
+    state.output.push(`[app] Selected device: ${selectedUdid}`);
+  }
+
   broadcastState();
 
   if (options.autoTunnel !== false) {
-    await startTunnel(command);
+    await startTunnel(command, selectedUdid);
   }
 
   if (currentStartToken !== startToken) {
@@ -329,46 +433,27 @@ async function startMirror(options = {}) {
   return snapshot();
 }
 
-function checkDevice(options = {}) {
+async function checkDevice(options = {}) {
   const command = normalizeCommand(options.command);
 
-  return new Promise((resolve) => {
-    const check = spawn(command, buildDeviceListArgs(), {
-      windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+  if (!command) {
+    return {
+      ok: false,
+      message: "go-ios command is empty.",
+      output: "",
+    };
+  }
 
-    let stdout = "";
-    let stderr = "";
+  const result = await listDevices(options);
 
-    check.stdout.on("data", (data) => {
-      stdout += String(data);
-    });
+  if (!result.ok && result.output === "") {
+    return {
+      ...result,
+      message: result.message || `Could not find "${command}". Install go-ios and add ios.exe to PATH.`,
+    };
+  }
 
-    check.stderr.on("data", (data) => {
-      stderr += String(data);
-    });
-
-    check.on("error", (error) => {
-      resolve({
-        ok: false,
-        message:
-          error.code === "ENOENT"
-            ? `Could not find "${command}". Install go-ios and add ios.exe to PATH.`
-            : error.message,
-        output: "",
-      });
-    });
-
-    check.on("exit", (code) => {
-      const output = [stdout.trim(), stderr.trim()].filter(Boolean).join("\n");
-      resolve({
-        ok: code === 0,
-        message: code === 0 ? "go-ios command is available." : `go-ios exited with code ${code}.`,
-        output,
-      });
-    });
-  });
+  return result;
 }
 
 function createWindow() {
@@ -395,6 +480,7 @@ app.whenReady().then(() => {
   ipcMain.handle("mirror:start", (_event, options) => startMirror(options));
   ipcMain.handle("mirror:stop", () => stopMirror());
   ipcMain.handle("mirror:check-device", (_event, options) => checkDevice(options));
+  ipcMain.handle("mirror:list-devices", (_event, options) => listDevices(options));
   ipcMain.handle("mirror:open-stream", (_event, url) => {
     const target = String(url || state.streamUrl || "");
 

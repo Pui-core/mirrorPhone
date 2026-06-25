@@ -18,40 +18,116 @@ function normalizePort(value) {
   return port;
 }
 
-function buildStreamArgs(port) {
-  return ["screenshot", "--stream", `--port=${normalizePort(port)}`];
+function normalizeUdid(value) {
+  return String(value || "").trim();
 }
 
-function buildTunnelStartArgs(pairRecordPath) {
+function withUdid(args, udid) {
+  const normalizedUdid = normalizeUdid(udid);
+
+  if (!normalizedUdid) {
+    return args;
+  }
+
+  return [`--udid=${normalizedUdid}`, ...args];
+}
+
+function buildStreamArgs(port, udid = "") {
+  return withUdid(["screenshot", "--stream", `--port=${normalizePort(port)}`], udid);
+}
+
+function buildTunnelStartArgs(pairRecordPath, udid = "") {
   const args = ["tunnel", "start", "--userspace"];
 
   if (pairRecordPath) {
     args.push(`--pair-record-path=${pairRecordPath}`);
   }
 
-  return args;
+  return withUdid(args, udid);
 }
 
-function buildTunnelListArgs() {
-  return ["tunnel", "ls", "--nojson"];
+function buildTunnelListArgs(udid = "") {
+  return withUdid(["tunnel", "ls", "--nojson"], udid);
 }
 
-function buildDeviceListArgs() {
-  return ["list"];
+function buildDeviceListArgs({ details = false } = {}) {
+  return details ? ["list", "--details"] : ["list"];
+}
+
+function buildDeviceNameArgs(udid) {
+  return withUdid(["devicename"], udid);
 }
 
 function createStreamUrl(port) {
   return `http://127.0.0.1:${normalizePort(port)}/`;
 }
 
+function createDeviceLabel(device) {
+  const name = device.name || device.productType || "iPhone";
+  const version = device.productVersion ? `iOS ${device.productVersion}` : "";
+  const shortUdid =
+    device.udid && device.udid.length > 18
+      ? `${device.udid.slice(0, 8)}...${device.udid.slice(-6)}`
+      : device.udid;
+
+  return [name, version, shortUdid].filter(Boolean).join(" / ");
+}
+
+function parseDeviceList(output) {
+  const parsed = JSON.parse(String(output || "{}"));
+  const rawDevices = Array.isArray(parsed.deviceList) ? parsed.deviceList : [];
+
+  return rawDevices
+    .map((entry) => {
+      if (typeof entry === "string") {
+        return {
+          udid: entry,
+          name: "",
+          productName: "",
+          productType: "",
+          productVersion: "",
+          connectionType: "",
+        };
+      }
+
+      if (!entry || typeof entry !== "object") {
+        return null;
+      }
+
+      return {
+        udid: String(entry.Udid || entry.udid || entry.SerialNumber || "").trim(),
+        name: String(entry.DeviceName || entry.Name || entry.deviceName || "").trim(),
+        productName: String(entry.ProductName || "").trim(),
+        productType: String(entry.ProductType || "").trim(),
+        productVersion: String(entry.ProductVersion || "").trim(),
+        connectionType: String(entry.ConnectionType || "").trim(),
+      };
+    })
+    .filter((device) => device?.udid)
+    .map((device) => ({
+      ...device,
+      label: createDeviceLabel(device),
+    }));
+}
+
+function parseDeviceName(output) {
+  const parsed = JSON.parse(String(output || "{}"));
+  return String(parsed.devicename || parsed.deviceName || "").trim();
+}
+
 module.exports = {
   DEFAULT_COMMAND,
   DEFAULT_PORT,
+  buildDeviceNameArgs,
   buildDeviceListArgs,
   buildStreamArgs,
   buildTunnelListArgs,
   buildTunnelStartArgs,
+  createDeviceLabel,
   createStreamUrl,
+  normalizeUdid,
   normalizeCommand,
   normalizePort,
+  parseDeviceList,
+  parseDeviceName,
 };
