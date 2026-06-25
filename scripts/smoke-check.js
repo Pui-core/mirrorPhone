@@ -97,4 +97,8 @@ if (!rendererHtml.includes("deviceSelect") || !rendererJs.includes("selectedUdid
   throw new Error("Renderer must expose selected iPhone device controls");
 }
 
+if (!goIosJs.includes("parseUsbIpdList") || !mainJs.includes("usbipd.exe")) {
+  throw new Error("App must diagnose iPhones captured by usbipd");
+}
+
 console.log("mirrorPhone smoke check passed");

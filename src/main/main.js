@@ -17,6 +17,7 @@ const {
   normalizeUdid,
   parseDeviceList,
   parseDeviceName,
+  parseUsbIpdList,
 } = require("./go-ios");
 
 let mainWindow;
@@ -32,6 +33,7 @@ const state = {
   streamReady: false,
   selectedUdid: "",
   devices: [],
+  deviceWarnings: [],
   startedAt: null,
   tunnelRunning: false,
   tunnelReady: false,
@@ -201,6 +203,61 @@ function runGoIos(command, args, timeoutMs = 5000) {
   });
 }
 
+function runCommand(command, args, timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, {
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    let stdout = "";
+    let stderr = "";
+    const timeout = setTimeout(() => {
+      child.kill();
+      resolve({ ok: false, stdout, stderr, message: "Timed out" });
+    }, timeoutMs);
+
+    child.stdout.on("data", (data) => {
+      stdout += String(data);
+    });
+
+    child.stderr.on("data", (data) => {
+      stderr += String(data);
+    });
+
+    child.on("error", (error) => {
+      clearTimeout(timeout);
+      resolve({ ok: false, stdout, stderr, message: error.message });
+    });
+
+    child.on("exit", (code) => {
+      clearTimeout(timeout);
+      resolve({ ok: code === 0, stdout, stderr, message: `Exited with code ${code}` });
+    });
+  });
+}
+
+function createUsbIpdWarning(device) {
+  const stateText = device.state ? ` (${device.state})` : "";
+  const command = device.state.toLowerCase().includes("attached")
+    ? `usbipd detach --busid ${device.busid}`
+    : `usbipd unbind --busid ${device.busid}`;
+
+  return `Apple USB device at busid ${device.busid}${stateText} is controlled by usbipd, so Windows go-ios cannot see it. Run an elevated terminal: ${command}`;
+}
+
+async function collectDeviceWarnings() {
+  const result = await runCommand("usbipd.exe", ["list"], 3000);
+
+  if (!result.ok || !result.stdout.trim()) {
+    return [];
+  }
+
+  return parseUsbIpdList(result.stdout)
+    .filter((device) => !/^not shared$/i.test(device.state))
+    .map(createUsbIpdWarning);
+}
+
 async function hydrateDeviceNames(command, devices) {
   const hydratedDevices = [];
 
@@ -237,6 +294,7 @@ async function listDevices(options = {}) {
   const command = normalizeCommand(options.command);
 
   state.command = command;
+  state.deviceWarnings = await collectDeviceWarnings();
 
   const result = await runGoIos(command, buildDeviceListArgs({ details: true }), 6000);
   const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join("\n");
@@ -254,6 +312,7 @@ async function listDevices(options = {}) {
     return {
       ok: false,
       devices: state.devices,
+      warnings: state.deviceWarnings,
       message,
       output,
     };
@@ -265,6 +324,7 @@ async function listDevices(options = {}) {
     return {
       ok: false,
       devices: state.devices,
+      warnings: state.deviceWarnings,
       message: `Could not parse go-ios device list: ${error.message}`,
       output,
     };
@@ -279,6 +339,7 @@ async function listDevices(options = {}) {
   return {
     ok: true,
     devices: state.devices,
+    warnings: state.deviceWarnings,
     selectedUdid: state.selectedUdid,
     message:
       state.devices.length === 1

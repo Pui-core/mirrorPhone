@@ -133,6 +133,27 @@ function parseDeviceName(output) {
   return String(parsed.devicename || parsed.deviceName || "").trim();
 }
 
+function parseUsbIpdList(output) {
+  return String(output || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .map((line) => {
+      const match = line.match(/^(\S+)\s+(05ac:[0-9a-f]{4})\s+(.+?)\s{2,}(.+)$/i);
+
+      if (!match) {
+        return null;
+      }
+
+      return {
+        busid: match[1],
+        vidpid: match[2].toLowerCase(),
+        device: match[3].trim(),
+        state: match[4].trim(),
+      };
+    })
+    .filter(Boolean);
+}
+
 module.exports = {
   DEFAULT_COMMAND,
   DEFAULT_PORT,
@@ -149,4 +170,5 @@ module.exports = {
   normalizePort,
   parseDeviceList,
   parseDeviceName,
+  parseUsbIpdList,
 };

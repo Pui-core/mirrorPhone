@@ -18,6 +18,7 @@ const {
   normalizePort,
   parseDeviceList,
   parseDeviceName,
+  parseUsbIpdList,
 } = require("../src/main/go-ios");
 
 test("normalizes go-ios command", () => {
@@ -132,4 +133,29 @@ test("parses go-ios device list output", () => {
 
 test("parses go-ios device name output", () => {
   assert.equal(parseDeviceName('{"devicename":"My iPhone"}'), "My iPhone");
+});
+
+test("parses usbipd apple device sharing state", () => {
+  const output = [
+    "Connected:",
+    "BUSID  VID:PID    DEVICE                                                        STATE",
+    "1-1    05ac:12a8  Apple Mobile Device USB Composite Device                      Not shared",
+    "4-2    05ac:12a8  Apple Mobile Device USB Composite Device                      Shared (forced)",
+    "5-1    0499:170d  AG06/AG03, Line (5- AG06/AG03)                                Not shared",
+  ].join("\n");
+
+  assert.deepEqual(parseUsbIpdList(output), [
+    {
+      busid: "1-1",
+      vidpid: "05ac:12a8",
+      device: "Apple Mobile Device USB Composite Device",
+      state: "Not shared",
+    },
+    {
+      busid: "4-2",
+      vidpid: "05ac:12a8",
+      device: "Apple Mobile Device USB Composite Device",
+      state: "Shared (forced)",
+    },
+  ]);
 });

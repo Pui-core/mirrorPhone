@@ -152,6 +152,18 @@ function getOptions() {
   };
 }
 
+function appendCommandResult(result, { includeOutput = true } = {}) {
+  for (const warning of result.warnings || []) {
+    localLog.push(`[diag] ${warning}`);
+  }
+
+  if (result.output && includeOutput) {
+    localLog.push(result.output);
+  }
+
+  renderLog();
+}
+
 async function refreshDevices({ silent = false } = {}) {
   if (!silent) {
     appendLocalLog("Refreshing connected devices.");
@@ -163,9 +175,8 @@ async function refreshDevices({ silent = false } = {}) {
     appendLocalLog(result.message);
   }
 
-  if (result.output && !silent) {
-    localLog.push(result.output);
-    renderLog();
+  if (!silent) {
+    appendCommandResult(result);
   }
 
   return result;
@@ -175,11 +186,7 @@ checkButton.addEventListener("click", async () => {
   appendLocalLog("Checking go-ios command.");
   const result = await window.mirrorPhone.checkDevice(getOptions());
   appendLocalLog(result.message);
-
-  if (result.output) {
-    localLog.push(result.output);
-    renderLog();
-  }
+  appendCommandResult(result);
 });
 
 refreshDevicesButton.addEventListener("click", () => {

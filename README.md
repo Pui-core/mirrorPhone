@@ -69,6 +69,10 @@ npm run check
 
 - If the app cannot find `ios`, start from `start-mirrorPhone.bat` so it can
   install and pass `vendor\go-ios\ios.exe` automatically.
+- If a connected iPhone appears as `USBIP Shared Device` or Diagnostics reports
+  an Apple USB device controlled by `usbipd`, Windows `go-ios` cannot use it.
+  Open an elevated terminal and run `usbipd unbind --busid <BUSID>`, then
+  reconnect the iPhone, unlock it, tap Trust, and press Refresh again.
 - If an iOS 17+ device reports `needs an active tunnel`, leave Auto tunnel
   enabled and start again. The app starts a userspace tunnel first, then starts
   the MJPEG stream.
