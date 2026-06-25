@@ -50,6 +50,29 @@ targets:
         PRODUCT_NAME: ReplayMirrorBroadcast
         INFOPLIST_FILE: BroadcastExtension/Info.plist
         CODE_SIGN_ENTITLEMENTS: BroadcastExtension.entitlements
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @loader_path/Frameworks @executable_path/../../Frameworks"
+    postCompileScripts:
+      - name: Embed WebRTC framework
+        basedOnDependencyAnalysis: false
+        script: |
+          set -euo pipefail
+
+          DERIVED_DATA_DIR="${BUILD_DIR%/Build/Products}"
+          WEBRTC_FRAMEWORK_SRC="${DERIVED_DATA_DIR}/SourcePackages/artifacts/webrtc/WebRTC/WebRTC.xcframework/ios-arm64/WebRTC.framework"
+          WEBRTC_FRAMEWORK_DST="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/WebRTC.framework"
+
+          if [ ! -d "$WEBRTC_FRAMEWORK_SRC" ]; then
+            echo "WebRTC.framework not found at $WEBRTC_FRAMEWORK_SRC"
+            exit 1
+          fi
+
+          rm -rf "$WEBRTC_FRAMEWORK_DST"
+          mkdir -p "$(dirname "$WEBRTC_FRAMEWORK_DST")"
+          /usr/bin/rsync -a --delete "$WEBRTC_FRAMEWORK_SRC/" "$WEBRTC_FRAMEWORK_DST/"
+
+          if [ "${CODE_SIGNING_ALLOWED:-YES}" != "NO" ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
+            /usr/bin/codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" ${OTHER_CODE_SIGN_FLAGS:-} --timestamp=none "$WEBRTC_FRAMEWORK_DST"
+          fi
 
 schemes:
   ReplayMirror:

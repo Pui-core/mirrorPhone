@@ -71,7 +71,8 @@ ReplayKit/WebRTC experiment:
 2. Click `Copy OBS` and add that URL as an OBS Browser Source.
 3. Click `Copy iPhone` and paste that `ws://.../ws/sender` URL into the iOS
    ReplayMirror app.
-4. Start the ReplayMirror broadcast on the iPhone.
+4. Open `ReplayMirror`, tap `Open Broadcast List`, and start
+   `ReplayMirrorBroadcast` on the iPhone.
 
 The receiver URL is usually:
 
@@ -142,8 +143,11 @@ npm run check
   `169.254.x.x`. Test `http://<that-ip>:8787/health` from iPhone Safari first.
 - If `ReplayMirrorBroadcast` does not appear in the iPhone Broadcast list,
   reinstall the latest ReplayMirror build. The Broadcast Upload Extension must
-  declare `RPBroadcastProcessModeSampleBuffer` in its appex Info.plist before
-  iOS lists it as a broadcast target.
+  declare `RPBroadcastProcessModeSampleBuffer` in its appex Info.plist and must
+  include its `WebRTC.framework` dependency inside the appex bundle before iOS
+  can reliably list it as a broadcast target. If over-installing does not
+  refresh the Broadcast list, uninstall ReplayMirror once and install it again,
+  then save the `ws://.../ws/sender` URL again.
 - If the device does not appear, open Apple Devices or iTunes once, connect the
   iPhone by USB, unlock it, and tap Trust.
 - If the stream starts but the preview is blank, open the stream URL in a

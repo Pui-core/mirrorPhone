@@ -1,5 +1,6 @@
 import ReplayKit
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @State private var senderURL = MirrorSettings.loadSenderURLString()
@@ -36,24 +37,66 @@ struct ContentView: View {
 }
 
 struct BroadcastPickerView: UIViewRepresentable {
-    func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
-        let picker = RPSystemBroadcastPickerView(frame: .zero)
-        picker.preferredExtension = "com.pui-core.mirrorphone.broadcast"
-        picker.showsMicrophoneButton = false
-
-        for subview in picker.subviews {
-            if let button = subview as? UIButton {
-                button.setTitle("Start Broadcast", for: .normal)
-                button.setTitleColor(.white, for: .normal)
-                button.backgroundColor = .systemTeal
-                button.layer.cornerRadius = 8
-            }
-        }
-
-        return picker
+    func makeUIView(context: Context) -> BroadcastPickerContainerView {
+        BroadcastPickerContainerView()
     }
 
-    func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {}
+    func updateUIView(_ uiView: BroadcastPickerContainerView, context: Context) {}
+}
+
+final class BroadcastPickerContainerView: UIView {
+    private let picker = RPSystemBroadcastPickerView(frame: .zero)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        setup()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        setup()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        picker.frame = bounds
+        stylePickerButton()
+    }
+
+    private func setup() {
+        backgroundColor = .clear
+        picker.showsMicrophoneButton = false
+        picker.preferredExtension = nil
+        picker.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(picker)
+
+        NSLayoutConstraint.activate([
+            picker.leadingAnchor.constraint(equalTo: leadingAnchor),
+            picker.trailingAnchor.constraint(equalTo: trailingAnchor),
+            picker.topAnchor.constraint(equalTo: topAnchor),
+            picker.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+
+        stylePickerButton()
+    }
+
+    private func stylePickerButton() {
+        for subview in picker.subviews {
+            guard let button = subview as? UIButton else {
+                continue
+            }
+
+            button.frame = picker.bounds
+            button.setImage(nil, for: .normal)
+            button.setTitle("Open Broadcast List", for: .normal)
+            button.setTitleColor(.white, for: .normal)
+            button.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
+            button.contentHorizontalAlignment = .center
+            button.backgroundColor = .systemTeal
+            button.layer.cornerRadius = 8
+            button.accessibilityLabel = "Open Broadcast List"
+        }
+    }
 }
 
 #Preview {

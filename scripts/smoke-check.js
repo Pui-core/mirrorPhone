@@ -71,6 +71,8 @@ const iosBroadcastInfoPlist = fs.readFileSync(
   path.join(root, "ios/ReplayMirror/BroadcastExtension/Info.plist"),
   "utf8"
 );
+const iosProject = fs.readFileSync(path.join(root, "ios/ReplayMirror/project.yml"), "utf8");
+const iosHostApp = fs.readFileSync(path.join(root, "ios/ReplayMirror/HostApp/ContentView.swift"), "utf8");
 const iosBroadcastClient = fs.readFileSync(
   path.join(root, "ios/ReplayMirror/BroadcastExtension/BroadcastWebRTCClient.swift"),
   "utf8"
@@ -206,6 +208,19 @@ if (
   !iosBroadcastInfoPlist.includes("RPBroadcastProcessModeSampleBuffer")
 ) {
   throw new Error("ReplayMirrorBroadcast must declare RPBroadcastProcessModeSampleBuffer to appear in iOS Broadcast");
+}
+
+if (!iosHostApp.includes("picker.preferredExtension = nil") || !iosHostApp.includes("Open Broadcast List")) {
+  throw new Error("Host app must open the unfiltered iOS broadcast picker");
+}
+
+if (
+  !iosProject.includes("Embed WebRTC framework") ||
+  !iosProject.includes("LD_RUNPATH_SEARCH_PATHS") ||
+  !iosProject.includes("WebRTC.xcframework/ios-arm64/WebRTC.framework") ||
+  !iosProject.includes("FRAMEWORKS_FOLDER_PATH")
+) {
+  throw new Error("ReplayMirrorBroadcast must embed WebRTC.framework into the appex bundle");
 }
 
 console.log("mirrorPhone smoke check passed");
