@@ -1,4 +1,4 @@
-const DEFAULT_COMMAND = "ios";
+const DEFAULT_COMMAND = process.env.MIRRORPHONE_IOS_COMMAND || "ios";
 const DEFAULT_PORT = 3344;
 const MIN_PORT = 1024;
 const MAX_PORT = 65535;
@@ -39,4 +39,3 @@ module.exports = {
   normalizeCommand,
   normalizePort,
 };
-

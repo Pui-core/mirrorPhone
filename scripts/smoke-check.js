@@ -10,6 +10,7 @@ const requiredFiles = [
   "src/renderer/index.html",
   "src/renderer/renderer.js",
   "src/renderer/styles.css",
+  "scripts/install-go-ios.ps1",
   "start-mirrorPhone.bat",
   "start-mirrorPhone.ps1",
 ];
@@ -34,6 +35,7 @@ if (args.join(" ") !== "screenshot --stream --port=3344") {
 
 const batchLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.bat"), "utf8");
 const powershellLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.ps1"), "utf8");
+const goIosInstaller = fs.readFileSync(path.join(root, "scripts/install-go-ios.ps1"), "utf8");
 
 if (!batchLauncher.includes("node \"%ELECTRON_INSTALL_JS%\"")) {
   throw new Error("Batch launcher must call Electron install.js directly");
@@ -41,6 +43,18 @@ if (!batchLauncher.includes("node \"%ELECTRON_INSTALL_JS%\"")) {
 
 if (!powershellLauncher.includes("node $ElectronInstallScript")) {
   throw new Error("PowerShell launcher must call Electron install.js directly");
+}
+
+if (!batchLauncher.includes("MIRRORPHONE_IOS_COMMAND")) {
+  throw new Error("Batch launcher must pass bundled go-ios path to the app");
+}
+
+if (!powershellLauncher.includes("MIRRORPHONE_IOS_COMMAND")) {
+  throw new Error("PowerShell launcher must pass bundled go-ios path to the app");
+}
+
+if (!goIosInstaller.includes("go-ios-win.zip")) {
+  throw new Error("go-ios installer must target the Windows go-ios archive");
 }
 
 console.log("mirrorPhone smoke check passed");

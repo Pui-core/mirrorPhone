@@ -13,6 +13,8 @@ $ElectronDir = Join-Path $PSScriptRoot "node_modules\electron"
 $ElectronDist = Join-Path $ElectronDir "dist"
 $ElectronExe = Join-Path $ElectronDist "electron.exe"
 $ElectronInstallScript = Join-Path $ElectronDir "install.js"
+$GoIosExe = Join-Path $PSScriptRoot "vendor\go-ios\ios.exe"
+$GoIosInstallScript = Join-Path $PSScriptRoot "scripts\install-go-ios.ps1"
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     Stop-WithMessage "Node.js was not found. Install Node.js LTS, then run this file again."
@@ -20,6 +22,20 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 
 if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
     Stop-WithMessage "npm was not found. Reinstall Node.js LTS, then run this file again."
+}
+
+if (-not (Test-Path -LiteralPath $GoIosExe)) {
+    Write-Host "Installing go-ios for Windows..."
+
+    try {
+        & $GoIosInstallScript
+    } catch {
+        Stop-WithMessage $_.Exception.Message
+    }
+
+    if (-not (Test-Path -LiteralPath $GoIosExe)) {
+        Stop-WithMessage "go-ios install finished, but ios.exe was not found: $GoIosExe"
+    }
 }
 
 if (-not (Test-Path -LiteralPath $ElectronInstallScript)) {
@@ -66,6 +82,7 @@ if (-not (Test-Path -LiteralPath $ElectronExe)) {
 }
 
 Write-Host "Starting mirrorPhone..."
+$env:MIRRORPHONE_IOS_COMMAND = $GoIosExe
 & $ElectronExe $PSScriptRoot
 
 if ($LASTEXITCODE -ne 0) {

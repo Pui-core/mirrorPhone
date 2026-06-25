@@ -17,10 +17,12 @@ renders the MJPEG stream inside an Electron app.
 - Windows 10 or 11.
 - Apple Devices app or iTunes installed so Apple Mobile Device Support is present.
 - A USB-connected iPhone that has trusted the PC.
-- `go-ios` installed and available as `ios` or `ios.exe` on PATH.
+- Node.js LTS.
 
-If `ios` is not on PATH, paste the full executable path into the app's command
-field before starting.
+The Windows launchers automatically download `go-ios` into
+`vendor\go-ios\ios.exe` and pass that absolute path to the app. If you launch
+with `npm start` directly instead, install `go-ios` yourself and put `ios.exe`
+on PATH, or paste the full path into the app's command field.
 
 ## Run
 
@@ -37,6 +39,8 @@ repair dependencies first when that Windows executable is missing.
 If `node_modules` was created from WSL, it may contain a Linux Electron binary.
 The launchers handle this by deleting `node_modules\electron\dist` and running
 Electron's installer for `win32` before starting the app.
+
+The launchers also install `vendor\go-ios\ios.exe` when it is missing.
 
 ## Validate
 
@@ -55,7 +59,8 @@ npm run check
 
 ## Troubleshooting
 
-- If the app cannot find `ios`, install `go-ios` and add it to PATH.
+- If the app cannot find `ios`, start from `start-mirrorPhone.bat` so it can
+  install and pass `vendor\go-ios\ios.exe` automatically.
 - If the device does not appear, open Apple Devices or iTunes once, connect the
   iPhone by USB, unlock it, and tap Trust.
 - If the stream starts but the preview is blank, open the stream URL in a

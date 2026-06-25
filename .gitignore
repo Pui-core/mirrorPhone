@@ -1,4 +1,5 @@
 node_modules/
+vendor/go-ios/
 dist/
 coverage/
 .env
@@ -6,4 +7,3 @@ coverage/
 npm-debug.log*
 Thumbs.db
 .DS_Store
-
