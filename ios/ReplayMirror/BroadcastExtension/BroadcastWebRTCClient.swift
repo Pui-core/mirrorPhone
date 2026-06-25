@@ -37,11 +37,14 @@ final class BroadcastWebRTCClient: NSObject {
             configuration.sdpSemantics = .unifiedPlan
             configuration.iceServers = []
 
-            let peerConnection = factory.peerConnection(
+            guard let peerConnection = factory.peerConnection(
                 with: configuration,
                 constraints: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil),
                 delegate: self
-            )
+            ) else {
+                self.started = false
+                return
+            }
 
             peerConnection.add(videoTrack, streamIds: ["mirrorphone"])
 
