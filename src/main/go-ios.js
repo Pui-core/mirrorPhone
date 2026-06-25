@@ -1,0 +1,42 @@
+const DEFAULT_COMMAND = "ios";
+const DEFAULT_PORT = 3344;
+const MIN_PORT = 1024;
+const MAX_PORT = 65535;
+
+function normalizeCommand(value) {
+  const command = String(value || "").trim();
+  return command || DEFAULT_COMMAND;
+}
+
+function normalizePort(value) {
+  const port = Number.parseInt(String(value || ""), 10);
+
+  if (!Number.isInteger(port) || port < MIN_PORT || port > MAX_PORT) {
+    return DEFAULT_PORT;
+  }
+
+  return port;
+}
+
+function buildStreamArgs(port) {
+  return ["screenshot", "--stream", `--port=${normalizePort(port)}`];
+}
+
+function buildDeviceListArgs() {
+  return ["list"];
+}
+
+function createStreamUrl(port) {
+  return `http://127.0.0.1:${normalizePort(port)}/`;
+}
+
+module.exports = {
+  DEFAULT_COMMAND,
+  DEFAULT_PORT,
+  buildDeviceListArgs,
+  buildStreamArgs,
+  createStreamUrl,
+  normalizeCommand,
+  normalizePort,
+};
+

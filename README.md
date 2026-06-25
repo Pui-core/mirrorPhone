@@ -2,5 +2,52 @@
 
 Windows desktop MVP for mirroring an iPhone screen over USB.
 
-The first implementation target is an Electron app that launches
-`go-ios screenshot --stream` locally and renders the MJPEG stream.
+This MVP launches `go-ios screenshot --stream` as a local child process and
+renders the MJPEG stream inside an Electron app.
+
+## What Works
+
+- Start and stop a local `go-ios` screenshot stream.
+- Render the stream from `http://127.0.0.1:<port>/`.
+- Check whether the `ios` command can list devices.
+- Show process output and errors in the app.
+
+## Requirements
+
+- Windows 10 or 11.
+- Apple Devices app or iTunes installed so Apple Mobile Device Support is present.
+- A USB-connected iPhone that has trusted the PC.
+- `go-ios` installed and available as `ios` or `ios.exe` on PATH.
+
+If `ios` is not on PATH, paste the full executable path into the app's command
+field before starting.
+
+## Run
+
+```bash
+npm install
+npm start
+```
+
+## Validate
+
+```bash
+npm test
+npm run check
+```
+
+## Current MVP Limits
+
+- Single-device happy path.
+- No iPhone control input.
+- No audio capture.
+- No bundled `go-ios` binary yet.
+- Stream quality and frame rate depend on `go-ios screenshot --stream`.
+
+## Troubleshooting
+
+- If the app cannot find `ios`, install `go-ios` and add it to PATH.
+- If the device does not appear, open Apple Devices or iTunes once, connect the
+  iPhone by USB, unlock it, and tap Trust.
+- If the stream starts but the preview is blank, open the stream URL in a
+  browser and check the diagnostics panel for `go-ios` output.
