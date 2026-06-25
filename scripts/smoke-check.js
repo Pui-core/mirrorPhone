@@ -10,6 +10,8 @@ const requiredFiles = [
   "src/renderer/index.html",
   "src/renderer/renderer.js",
   "src/renderer/styles.css",
+  "start-mirrorPhone.bat",
+  "start-mirrorPhone.ps1",
 ];
 
 for (const file of requiredFiles) {
@@ -30,5 +32,15 @@ if (args.join(" ") !== "screenshot --stream --port=3344") {
   throw new Error(`Unexpected go-ios args: ${args.join(" ")}`);
 }
 
-console.log("mirrorPhone smoke check passed");
+const batchLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.bat"), "utf8");
+const powershellLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.ps1"), "utf8");
 
+if (!batchLauncher.includes("node \"%ELECTRON_INSTALL_JS%\"")) {
+  throw new Error("Batch launcher must call Electron install.js directly");
+}
+
+if (!powershellLauncher.includes("node $ElectronInstallScript")) {
+  throw new Error("PowerShell launcher must call Electron install.js directly");
+}
+
+console.log("mirrorPhone smoke check passed");

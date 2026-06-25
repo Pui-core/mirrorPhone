@@ -9,7 +9,10 @@ function Stop-WithMessage {
 }
 
 Set-Location -LiteralPath $PSScriptRoot
-$ElectronExe = Join-Path $PSScriptRoot "node_modules\electron\dist\electron.exe"
+$ElectronDir = Join-Path $PSScriptRoot "node_modules\electron"
+$ElectronDist = Join-Path $ElectronDir "dist"
+$ElectronExe = Join-Path $ElectronDist "electron.exe"
+$ElectronInstallScript = Join-Path $ElectronDir "install.js"
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     Stop-WithMessage "Node.js was not found. Install Node.js LTS, then run this file again."
@@ -19,7 +22,7 @@ if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
     Stop-WithMessage "npm was not found. Reinstall Node.js LTS, then run this file again."
 }
 
-if (-not (Test-Path -LiteralPath $ElectronExe)) {
+if (-not (Test-Path -LiteralPath $ElectronInstallScript)) {
     Write-Host "Installing dependencies..."
     npm install
 
@@ -29,11 +32,32 @@ if (-not (Test-Path -LiteralPath $ElectronExe)) {
 }
 
 if (-not (Test-Path -LiteralPath $ElectronExe)) {
-    Write-Host "Rebuilding Electron for Windows..."
-    npm rebuild electron
+    Write-Host "Preparing Windows Electron binary..."
+
+    if (Test-Path -LiteralPath $ElectronDist) {
+        Remove-Item -LiteralPath $ElectronDist -Recurse -Force
+    }
+
+    $ElectronPathFile = Join-Path $ElectronDir "path.txt"
+    if (Test-Path -LiteralPath $ElectronPathFile) {
+        Remove-Item -LiteralPath $ElectronPathFile -Force
+    }
+
+    $previousPlatform = $env:ELECTRON_INSTALL_PLATFORM
+    $env:ELECTRON_INSTALL_PLATFORM = "win32"
+
+    try {
+        node $ElectronInstallScript
+    } finally {
+        if ($null -eq $previousPlatform) {
+            Remove-Item Env:ELECTRON_INSTALL_PLATFORM -ErrorAction SilentlyContinue
+        } else {
+            $env:ELECTRON_INSTALL_PLATFORM = $previousPlatform
+        }
+    }
 
     if ($LASTEXITCODE -ne 0) {
-        Stop-WithMessage "npm rebuild electron failed."
+        Stop-WithMessage "Electron binary download failed."
     }
 }
 
