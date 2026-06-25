@@ -66,6 +66,8 @@ npm run check
 - If an iOS 17+ device reports `needs an active tunnel`, leave Auto tunnel
   enabled and start again. The app starts a userspace tunnel first, then starts
   the MJPEG stream.
+- If go-ios starts MJPEG on a different port than requested, the app reads the
+  actual `starting server` log and switches the preview URL automatically.
 - If the device does not appear, open Apple Devices or iTunes once, connect the
   iPhone by USB, unlock it, and tap Trust.
 - If the stream starts but the preview is blank, open the stream URL in a

@@ -15,6 +15,8 @@ const requiredFiles = [
   "start-mirrorPhone.ps1",
 ];
 
+const gitignore = fs.readFileSync(path.join(root, ".gitignore"), "utf8");
+
 for (const file of requiredFiles) {
   const fullPath = path.join(root, file);
   if (!fs.existsSync(fullPath)) {
@@ -60,6 +62,10 @@ if (!powershellLauncher.includes("MIRRORPHONE_IOS_COMMAND")) {
 
 if (!goIosInstaller.includes("go-ios-win.zip")) {
   throw new Error("go-ios installer must target the Windows go-ios archive");
+}
+
+if (!gitignore.includes("selfIdentity.plist")) {
+  throw new Error("Pairing identity file must be gitignored");
 }
 
 console.log("mirrorPhone smoke check passed");

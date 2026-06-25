@@ -34,6 +34,8 @@ const state = {
 };
 
 function appendOutput(source, data) {
+  updateStreamUrlFromGoIosLog(data);
+
   const lines = String(data)
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -43,6 +45,42 @@ function appendOutput(source, data) {
   state.output.push(...lines);
   state.output = state.output.slice(-80);
   broadcastState();
+}
+
+function normalizeGoIosStreamUrl(url) {
+  if (!url) {
+    return "";
+  }
+
+  return String(url).replace("http://0.0.0.0:", "http://127.0.0.1:");
+}
+
+function updateStreamUrlFromGoIosLog(data) {
+  const raw = String(data || "");
+  const lines = raw.split(/\r?\n/).filter(Boolean);
+
+  for (const line of lines) {
+    try {
+      const event = JSON.parse(line);
+      const message = String(event.msg || "");
+
+      if (message !== "starting server, open your browser here") {
+        continue;
+      }
+
+      const detectedUrl =
+        normalizeGoIosStreamUrl(event.url) ||
+        (event.port ? `http://127.0.0.1:${event.port}/` : "");
+
+      if (detectedUrl && detectedUrl !== state.streamUrl) {
+        state.streamUrl = detectedUrl;
+        state.port = Number.parseInt(String(event.port || ""), 10) || state.port;
+        state.output.push(`[app] Using go-ios stream URL: ${detectedUrl}`);
+      }
+    } catch {
+      // go-ios emits JSON logs, but keep plain-text log lines harmless.
+    }
+  }
 }
 
 function snapshot() {

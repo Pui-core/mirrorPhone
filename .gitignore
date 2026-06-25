@@ -1,5 +1,6 @@
 node_modules/
 vendor/go-ios/
+selfIdentity.plist
 dist/
 coverage/
 .env
