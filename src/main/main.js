@@ -19,10 +19,18 @@ const {
   parseDeviceName,
   parseUsbIpdList,
 } = require("./go-ios");
+const {
+  DEFAULT_WEBRTC_SIGNAL_PORT,
+  WebRtcSignalingServer,
+  createSignalUrls,
+  normalizeSignalPort,
+} = require("./webrtc-signaling");
 
 let mainWindow;
 let obsWindow;
 let obsWindowUrl = "";
+let webRtcWindow;
+let webRtcServer = null;
 let mirrorProcess = null;
 let tunnelProcess = null;
 let startToken = 0;
@@ -48,6 +56,16 @@ const state = {
   tunnelStartedAt: null,
   exitCode: null,
   error: "",
+  webRtc: {
+    running: false,
+    port: DEFAULT_WEBRTC_SIGNAL_PORT,
+    clients: { senders: 0, receivers: 0 },
+    receiverUrl: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).receiverUrl,
+    receiverUrls: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).receiverUrls,
+    senderUrls: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).senderUrls,
+    startedAt: null,
+    error: "",
+  },
   output: [],
 };
 
@@ -137,6 +155,126 @@ function createObsWindow(url) {
   obsWindow.focus();
 
   return target;
+}
+
+function updateWebRtcState(partialState) {
+  state.webRtc = {
+    ...state.webRtc,
+    ...partialState,
+    clients: {
+      ...state.webRtc.clients,
+      ...(partialState.clients || {}),
+    },
+  };
+  broadcastState();
+}
+
+function getPreferredWebRtcSenderUrl() {
+  const urls = Array.isArray(state.webRtc.senderUrls) ? state.webRtc.senderUrls : [];
+  return urls.find((url) => !url.includes("127.0.0.1")) || urls[0] || "";
+}
+
+function createWebRtcServer() {
+  if (webRtcServer) {
+    return webRtcServer;
+  }
+
+  webRtcServer = new WebRtcSignalingServer({
+    rootDir: path.join(__dirname, "../webrtc"),
+    onEvent: (event) => {
+      if (event.type === "status") {
+        updateWebRtcState(event.payload);
+      } else if (event.type === "signal") {
+        const { type, from, to, delivered } = event.payload;
+        appendOutput("webrtc", `${from} -> ${to}: ${type} (${delivered} delivered)`);
+      } else if (event.type === "log") {
+        appendOutput("webrtc", event.payload);
+      }
+    },
+  });
+
+  return webRtcServer;
+}
+
+async function startWebRtcReceiver(options = {}) {
+  const port = normalizeSignalPort(options.port);
+  const server = createWebRtcServer();
+
+  try {
+    const status = await server.start(port);
+    updateWebRtcState({
+      ...status,
+      startedAt: state.webRtc.startedAt || new Date().toISOString(),
+      error: "",
+    });
+    appendOutput("webrtc", `Receiver page: ${status.receiverUrl}`);
+    appendOutput("webrtc", `iPhone sender URL: ${getPreferredWebRtcSenderUrl()}`);
+  } catch (error) {
+    updateWebRtcState({
+      running: false,
+      port,
+      startedAt: null,
+      error: error.message,
+    });
+    appendOutput("webrtc:error", error.message);
+  }
+
+  return snapshot();
+}
+
+async function stopWebRtcReceiver() {
+  if (!webRtcServer) {
+    updateWebRtcState({
+      running: false,
+      clients: { senders: 0, receivers: 0 },
+      startedAt: null,
+    });
+    return snapshot();
+  }
+
+  await webRtcServer.stop();
+  webRtcServer = null;
+  updateWebRtcState({
+    running: false,
+    clients: { senders: 0, receivers: 0 },
+    startedAt: null,
+  });
+
+  return snapshot();
+}
+
+function createWebRtcWindow() {
+  if (!state.webRtc.running || !state.webRtc.receiverUrl) {
+    throw new Error("Start the WebRTC receiver before opening the capture window.");
+  }
+
+  if (!webRtcWindow || webRtcWindow.isDestroyed()) {
+    webRtcWindow = new BrowserWindow({
+      width: 430,
+      height: 900,
+      minWidth: 240,
+      minHeight: 320,
+      title: "mirrorPhone WebRTC Capture",
+      backgroundColor: "#000000",
+      autoHideMenuBar: true,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false,
+        backgroundThrottling: false,
+      },
+    });
+
+    webRtcWindow.setMenuBarVisibility(false);
+    webRtcWindow.on("closed", () => {
+      webRtcWindow = null;
+    });
+  }
+
+  webRtcWindow.loadURL(state.webRtc.receiverUrl);
+  webRtcWindow.focus();
+
+  return state.webRtc.receiverUrl;
 }
 
 function updateStreamUrlFromGoIosLog(data) {
@@ -632,6 +770,22 @@ app.whenReady().then(() => {
     const target = createObsWindow(url || state.streamUrl);
     return { ok: true, url: target };
   });
+  ipcMain.handle("mirror:start-webrtc", (_event, options) => startWebRtcReceiver(options));
+  ipcMain.handle("mirror:stop-webrtc", () => stopWebRtcReceiver());
+  ipcMain.handle("mirror:open-webrtc-window", () => {
+    const target = createWebRtcWindow();
+    return { ok: true, url: target };
+  });
+  ipcMain.handle("mirror:copy-webrtc-receiver-url", () => {
+    const target = state.webRtc.receiverUrl || "";
+    clipboard.writeText(target);
+    return { ok: true, url: target };
+  });
+  ipcMain.handle("mirror:copy-webrtc-sender-url", () => {
+    const target = getPreferredWebRtcSenderUrl();
+    clipboard.writeText(target);
+    return { ok: true, url: target };
+  });
 
   createWindow();
 
@@ -651,6 +805,11 @@ app.on("before-quit", () => {
   if (tunnelProcess) {
     tunnelProcess.kill();
     tunnelProcess = null;
+  }
+
+  if (webRtcServer) {
+    webRtcServer.stop();
+    webRtcServer = null;
   }
 });
 

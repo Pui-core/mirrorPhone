@@ -10,10 +10,19 @@ const copyUrlButton = document.getElementById("copyUrlButton");
 const obsButton = document.getElementById("obsButton");
 const autoTunnelInput = document.getElementById("autoTunnelInput");
 const previewEnabledInput = document.getElementById("previewEnabledInput");
+const webRtcPortInput = document.getElementById("webRtcPortInput");
+const startWebRtcButton = document.getElementById("startWebRtcButton");
+const stopWebRtcButton = document.getElementById("stopWebRtcButton");
+const openWebRtcButton = document.getElementById("openWebRtcButton");
+const copyWebRtcReceiverButton = document.getElementById("copyWebRtcReceiverButton");
+const copyWebRtcSenderButton = document.getElementById("copyWebRtcSenderButton");
 const clearLogButton = document.getElementById("clearLogButton");
 const statusPill = document.getElementById("statusPill");
 const statusText = document.getElementById("statusText");
 const streamUrl = document.getElementById("streamUrl");
+const webRtcReceiverUrl = document.getElementById("webRtcReceiverUrl");
+const webRtcSenderUrl = document.getElementById("webRtcSenderUrl");
+const webRtcPeers = document.getElementById("webRtcPeers");
 const selectedDevice = document.getElementById("selectedDevice");
 const tunnelStatus = document.getElementById("tunnelStatus");
 const startedAt = document.getElementById("startedAt");
@@ -103,10 +112,22 @@ function renderState(state) {
   currentState = state;
   const canUseStream = Boolean(state.streamReady && state.streamUrl);
   const previewEnabled = Boolean(previewEnabledInput.checked);
+  const webRtc = state.webRtc || {};
+  const webRtcRunning = Boolean(webRtc.running);
+  const webRtcSenderUrls = Array.isArray(webRtc.senderUrls) ? webRtc.senderUrls : [];
+  const preferredSenderUrl =
+    webRtcSenderUrls.find((url) => !url.includes("127.0.0.1")) || webRtcSenderUrls[0] || "";
+  const webRtcClientText = webRtcRunning
+    ? `${webRtc.clients?.senders || 0} sender / ${webRtc.clients?.receivers || 0} receiver`
+    : "Stopped";
 
   commandInput.value = state.command || commandInput.value;
   portInput.value = state.port || portInput.value;
   streamUrl.textContent = state.streamUrl;
+  webRtcPortInput.value = webRtc.port || webRtcPortInput.value;
+  webRtcReceiverUrl.textContent = webRtc.receiverUrl || "-";
+  webRtcSenderUrl.textContent = preferredSenderUrl || "-";
+  webRtcPeers.textContent = webRtc.error || webRtcClientText;
   renderDeviceOptions(state);
   tunnelStatus.textContent = state.tunnelReady
     ? "Ready"
@@ -130,6 +151,11 @@ function renderState(state) {
   openButton.disabled = !canUseStream;
   copyUrlButton.disabled = !canUseStream;
   obsButton.disabled = !canUseStream;
+  startWebRtcButton.disabled = webRtcRunning;
+  stopWebRtcButton.disabled = !webRtcRunning;
+  openWebRtcButton.disabled = !webRtcRunning;
+  copyWebRtcReceiverButton.disabled = !webRtcRunning;
+  copyWebRtcSenderButton.disabled = !webRtcRunning;
 
   if (state.running && canUseStream && previewEnabled) {
     emptyState.hidden = true;
@@ -250,6 +276,31 @@ obsButton.addEventListener("click", async () => {
 previewEnabledInput.addEventListener("change", () => {
   appendLocalLog(previewEnabledInput.checked ? "In-app preview enabled." : "In-app preview paused.");
   renderState(currentState || {});
+});
+
+startWebRtcButton.addEventListener("click", async () => {
+  appendLocalLog("Starting WebRTC receiver.");
+  renderState(await window.mirrorPhone.startWebRtc({ port: webRtcPortInput.value }));
+});
+
+stopWebRtcButton.addEventListener("click", async () => {
+  appendLocalLog("Stopping WebRTC receiver.");
+  renderState(await window.mirrorPhone.stopWebRtc());
+});
+
+openWebRtcButton.addEventListener("click", async () => {
+  const result = await window.mirrorPhone.openWebRtcWindow();
+  appendLocalLog(`Opened WebRTC capture window: ${result.url}`);
+});
+
+copyWebRtcReceiverButton.addEventListener("click", async () => {
+  const result = await window.mirrorPhone.copyWebRtcReceiverUrl();
+  appendLocalLog(`Copied OBS receiver URL: ${result.url}`);
+});
+
+copyWebRtcSenderButton.addEventListener("click", async () => {
+  const result = await window.mirrorPhone.copyWebRtcSenderUrl();
+  appendLocalLog(`Copied iPhone sender URL: ${result.url}`);
 });
 
 clearLogButton.addEventListener("click", () => {

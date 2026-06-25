@@ -2,8 +2,10 @@
 
 Windows desktop MVP for mirroring an iPhone screen over USB.
 
-This MVP launches `go-ios screenshot --stream` as a local child process and
-renders the MJPEG stream inside an Electron app.
+This MVP has two paths:
+
+- USB/MJPEG compatibility mode using `go-ios screenshot --stream`.
+- Experimental ReplayKit/WebRTC mode for higher frame rate screen video.
 
 ## What Works
 
@@ -14,6 +16,8 @@ renders the MJPEG stream inside an Electron app.
 - Render the stream from `http://127.0.0.1:<port>/`.
 - Copy the local MJPEG URL for OBS Browser Source.
 - Open a clean black OBS capture window without app controls or diagnostics.
+- Start a local WebRTC signaling server for a ReplayKit sender.
+- Serve a clean WebRTC receiver page for OBS Browser Source.
 - Check whether the `ios` command can list devices.
 - Show process output and errors in the app.
 
@@ -58,6 +62,32 @@ Copy URL and use the copied `http://127.0.0.1:<port>/` URL as an OBS Browser
 Source. For the best frame rate, turn off In-app preview when OBS is the only
 viewer you need.
 
+## ReplayKit WebRTC Mode
+
+The MJPEG path is limited by screenshot capture. For higher FPS, use the
+ReplayKit/WebRTC experiment:
+
+1. In mirrorPhone, click `Start RTC`.
+2. Click `Copy OBS` and add that URL as an OBS Browser Source.
+3. Click `Copy iPhone` and paste that `ws://.../ws/sender` URL into the iOS
+   ReplayMirror app.
+4. Start the ReplayMirror broadcast on the iPhone.
+
+The receiver URL is usually:
+
+```text
+http://127.0.0.1:8787/receiver
+```
+
+The iPhone sender URL uses the Windows LAN IP:
+
+```text
+ws://<windows-lan-ip>:8787/ws/sender
+```
+
+iOS prototype sources live in `ios/ReplayMirror`. They require an Xcode iOS app
+target plus a Broadcast Upload Extension target with a WebRTC package.
+
 ## Validate
 
 ```bash
@@ -72,6 +102,8 @@ npm run check
 - No audio capture.
 - Stream quality and frame rate still depend on `go-ios screenshot --stream`;
   go-ios 1.2.0 does not expose an FPS option for this command.
+- ReplayKit/WebRTC mode is an experimental prototype and needs the iOS
+  ReplayMirror app/extension installed before it can send frames.
 
 ## Troubleshooting
 

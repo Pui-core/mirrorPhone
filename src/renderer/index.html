@@ -75,6 +75,51 @@
             <span>In-app preview</span>
           </label>
 
+          <div class="section-title">ReplayKit WebRTC</div>
+
+          <div class="field-group">
+            <label for="webRtcPortInput">Signal port</label>
+            <input id="webRtcPortInput" type="number" min="1024" max="65535" value="8787" />
+          </div>
+
+          <div class="button-grid">
+            <button id="startWebRtcButton" class="primary" type="button" title="Start WebRTC signaling receiver">
+              Start RTC
+            </button>
+            <button id="stopWebRtcButton" class="danger" type="button" title="Stop WebRTC signaling receiver">
+              Stop RTC
+            </button>
+            <button id="openWebRtcButton" class="secondary" type="button" title="Open WebRTC capture window">
+              RTC View
+            </button>
+            <button id="copyWebRtcReceiverButton" class="secondary" type="button" title="Copy OBS Browser Source URL">
+              Copy OBS
+            </button>
+            <button
+              id="copyWebRtcSenderButton"
+              class="secondary span-2"
+              type="button"
+              title="Copy iPhone ReplayKit sender URL"
+            >
+              Copy iPhone
+            </button>
+          </div>
+
+          <div class="info-panel">
+            <div class="metric">
+              <span>RTC Receiver</span>
+              <strong id="webRtcReceiverUrl">http://127.0.0.1:8787/receiver</strong>
+            </div>
+            <div class="metric">
+              <span>iPhone Sender</span>
+              <strong id="webRtcSenderUrl">ws://LAN-IP:8787/ws/sender</strong>
+            </div>
+            <div class="metric">
+              <span>RTC Peers</span>
+              <strong id="webRtcPeers">Stopped</strong>
+            </div>
+          </div>
+
           <div class="info-panel">
             <div class="metric">
               <span>Stream URL</span>

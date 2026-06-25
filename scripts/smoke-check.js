@@ -1,18 +1,29 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { buildStreamArgs, buildTunnelStartArgs, normalizePort } = require("../src/main/go-ios");
+const { createSignalUrls, normalizeSignalPort } = require("../src/main/webrtc-signaling");
 
 const root = path.resolve(__dirname, "..");
 const requiredFiles = [
   "src/main/main.js",
   "src/main/go-ios.js",
   "src/preload/preload.js",
+  "src/main/webrtc-signaling.js",
   "src/renderer/index.html",
   "src/renderer/obs.css",
   "src/renderer/obs.html",
   "src/renderer/obs.js",
   "src/renderer/renderer.js",
   "src/renderer/styles.css",
+  "src/webrtc/receiver.css",
+  "src/webrtc/receiver.html",
+  "src/webrtc/receiver.js",
+  "ios/ReplayMirror/README.md",
+  "ios/ReplayMirror/project.yml",
+  "ios/ReplayMirror/HostApp/ContentView.swift",
+  "ios/ReplayMirror/BroadcastExtension/BroadcastWebRTCClient.swift",
+  "ios/ReplayMirror/BroadcastExtension/SampleHandler.swift",
+  "ios/ReplayMirror/Shared/MirrorSettings.swift",
   "scripts/install-go-ios.ps1",
   "start-mirrorPhone.bat",
   "start-mirrorPhone.ps1",
@@ -53,6 +64,16 @@ const rendererHtml = fs.readFileSync(path.join(root, "src/renderer/index.html"),
 const rendererJs = fs.readFileSync(path.join(root, "src/renderer/renderer.js"), "utf8");
 const obsHtml = fs.readFileSync(path.join(root, "src/renderer/obs.html"), "utf8");
 const obsJs = fs.readFileSync(path.join(root, "src/renderer/obs.js"), "utf8");
+const receiverHtml = fs.readFileSync(path.join(root, "src/webrtc/receiver.html"), "utf8");
+const receiverJs = fs.readFileSync(path.join(root, "src/webrtc/receiver.js"), "utf8");
+const iosBroadcastClient = fs.readFileSync(
+  path.join(root, "ios/ReplayMirror/BroadcastExtension/BroadcastWebRTCClient.swift"),
+  "utf8"
+);
+const iosSampleHandler = fs.readFileSync(
+  path.join(root, "ios/ReplayMirror/BroadcastExtension/SampleHandler.swift"),
+  "utf8"
+);
 
 if (!batchLauncher.includes("node \"%ELECTRON_INSTALL_JS%\"")) {
   throw new Error("Batch launcher must call Electron install.js directly");
@@ -134,6 +155,40 @@ if (
 
 if (!rendererHtml.includes("previewEnabledInput") || !rendererJs.includes("previewEnabledInput")) {
   throw new Error("Renderer must allow pausing the in-app preview while OBS captures");
+}
+
+const signalUrls = createSignalUrls(normalizeSignalPort("8787"), ["192.168.1.10"]);
+if (
+  signalUrls.receiverUrl !== "http://127.0.0.1:8787/receiver" ||
+  signalUrls.senderUrls[0] !== "ws://192.168.1.10:8787/ws/sender"
+) {
+  throw new Error("WebRTC signaling URLs must be stable for OBS and iPhone setup");
+}
+
+if (
+  !mainJs.includes("mirror:start-webrtc") ||
+  !mainJs.includes("WebRtcSignalingServer") ||
+  !preloadJs.includes("startWebRtc") ||
+  !rendererHtml.includes("startWebRtcButton")
+) {
+  throw new Error("WebRTC signaling controls must be wired through main, preload, and renderer");
+}
+
+if (
+  !receiverHtml.includes("remoteVideo") ||
+  !receiverJs.includes("RTCPeerConnection") ||
+  !receiverJs.includes("/ws/receiver")
+) {
+  throw new Error("WebRTC receiver page must create a browser RTCPeerConnection");
+}
+
+if (
+  !iosSampleHandler.includes("RPBroadcastSampleHandler") ||
+  !iosBroadcastClient.includes("RTCPeerConnectionFactory") ||
+  !iosBroadcastClient.includes("CMSampleBufferGetImageBuffer") ||
+  !iosBroadcastClient.includes("RTCVideoFrame")
+) {
+  throw new Error("iOS ReplayKit prototype must feed CMSampleBuffer video into WebRTC");
 }
 
 console.log("mirrorPhone smoke check passed");

@@ -1,0 +1,229 @@
+import CoreMedia
+import Foundation
+import WebRTC
+
+final class BroadcastWebRTCClient: NSObject {
+    private let queue = DispatchQueue(label: "mirrorphone.replaykit.webrtc")
+    private let encoder = JSONEncoder()
+    private let decoder = JSONDecoder()
+
+    private var factory: RTCPeerConnectionFactory?
+    private var peerConnection: RTCPeerConnection?
+    private var videoSource: RTCVideoSource?
+    private var capturer: RTCVideoCapturer?
+    private var webSocket: URLSessionWebSocketTask?
+    private var paused = false
+    private var started = false
+
+    func start(signalingURL: URL) {
+        queue.async {
+            guard !self.started else {
+                return
+            }
+
+            self.started = true
+            RTCInitializeSSL()
+
+            let encoderFactory = RTCDefaultVideoEncoderFactory()
+            encoderFactory.preferredCodec = RTCVideoCodecInfo(name: kRTCVideoCodecH264Name)
+            let decoderFactory = RTCDefaultVideoDecoderFactory()
+            let factory = RTCPeerConnectionFactory(encoderFactory: encoderFactory, decoderFactory: decoderFactory)
+            let videoSource = factory.videoSource()
+            videoSource.adaptOutputFormat(toWidth: 720, height: 1280, fps: 30)
+
+            let capturer = RTCVideoCapturer(delegate: videoSource)
+            let videoTrack = factory.videoTrack(with: videoSource, trackId: "screen0")
+            let configuration = RTCConfiguration()
+            configuration.sdpSemantics = .unifiedPlan
+            configuration.iceServers = []
+
+            let peerConnection = factory.peerConnection(
+                with: configuration,
+                constraints: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil),
+                delegate: self
+            )
+
+            peerConnection.add(videoTrack, streamIds: ["mirrorphone"])
+
+            self.factory = factory
+            self.videoSource = videoSource
+            self.capturer = capturer
+            self.peerConnection = peerConnection
+
+            self.connectSignaling(url: signalingURL)
+        }
+    }
+
+    func setPaused(_ paused: Bool) {
+        queue.async {
+            self.paused = paused
+        }
+    }
+
+    func stop() {
+        queue.async {
+            self.webSocket?.cancel(with: .goingAway, reason: nil)
+            self.webSocket = nil
+            self.peerConnection?.close()
+            self.peerConnection = nil
+            self.videoSource = nil
+            self.capturer = nil
+            self.factory = nil
+            self.started = false
+            RTCCleanupSSL()
+        }
+    }
+
+    func sendVideo(_ sampleBuffer: CMSampleBuffer) {
+        queue.async {
+            guard
+                !self.paused,
+                let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer),
+                let videoSource = self.videoSource,
+                let capturer = self.capturer
+            else {
+                return
+            }
+
+            let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            let timestampNs = Int64(CMTimeGetSeconds(presentationTime) * Double(NSEC_PER_SEC))
+            let rtcBuffer = RTCCVPixelBuffer(pixelBuffer: imageBuffer)
+            let frame = RTCVideoFrame(buffer: rtcBuffer, rotation: ._0, timeStampNs: timestampNs)
+            videoSource.capturer(capturer, didCapture: frame)
+        }
+    }
+
+    private func connectSignaling(url: URL) {
+        let task = URLSession(configuration: .default).webSocketTask(with: url)
+        webSocket = task
+        task.resume()
+        receiveLoop()
+
+        queue.asyncAfter(deadline: .now() + 0.35) {
+            self.createOffer()
+        }
+    }
+
+    private func createOffer() {
+        let constraints = RTCMediaConstraints(
+            mandatoryConstraints: [
+                "OfferToReceiveAudio": "false",
+                "OfferToReceiveVideo": "false",
+            ],
+            optionalConstraints: nil
+        )
+
+        peerConnection?.offer(for: constraints) { [weak self] sdp, error in
+            guard let self, let sdp, error == nil else {
+                return
+            }
+
+            self.peerConnection?.setLocalDescription(sdp) { [weak self] error in
+                guard let self, error == nil else {
+                    return
+                }
+
+                self.send(SignalMessage(type: "offer", sdp: sdp.sdp, candidate: nil))
+            }
+        }
+    }
+
+    private func receiveLoop() {
+        webSocket?.receive { [weak self] result in
+            guard let self else {
+                return
+            }
+
+            switch result {
+            case .success(let message):
+                self.handleWebSocketMessage(message)
+                self.receiveLoop()
+            case .failure:
+                break
+            }
+        }
+    }
+
+    private func handleWebSocketMessage(_ message: URLSessionWebSocketTask.Message) {
+        let data: Data?
+
+        switch message {
+        case .string(let text):
+            data = text.data(using: .utf8)
+        case .data(let binary):
+            data = binary
+        @unknown default:
+            data = nil
+        }
+
+        guard let data, let signal = try? decoder.decode(SignalMessage.self, from: data) else {
+            return
+        }
+
+        handleSignal(signal)
+    }
+
+    private func handleSignal(_ message: SignalMessage) {
+        if message.type == "answer", let sdp = message.sdp {
+            let answer = RTCSessionDescription(type: .answer, sdp: sdp)
+            peerConnection?.setRemoteDescription(answer, completionHandler: { _ in })
+        } else if message.type == "candidate", let candidate = message.candidate {
+            let iceCandidate = RTCIceCandidate(
+                sdp: candidate.candidate,
+                sdpMLineIndex: candidate.sdpMLineIndex ?? 0,
+                sdpMid: candidate.sdpMid
+            )
+            peerConnection?.add(iceCandidate)
+        }
+    }
+
+    private func send(_ message: SignalMessage) {
+        guard
+            let data = try? encoder.encode(message),
+            let text = String(data: data, encoding: .utf8)
+        else {
+            return
+        }
+
+        webSocket?.send(.string(text)) { _ in }
+    }
+}
+
+extension BroadcastWebRTCClient: RTCPeerConnectionDelegate {
+    func peerConnection(_ peerConnection: RTCPeerConnection, didChange stateChanged: RTCSignalingState) {}
+
+    func peerConnection(_ peerConnection: RTCPeerConnection, didAdd stream: RTCMediaStream) {}
+
+    func peerConnection(_ peerConnection: RTCPeerConnection, didRemove stream: RTCMediaStream) {}
+
+    func peerConnectionShouldNegotiate(_ peerConnection: RTCPeerConnection) {}
+
+    func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceConnectionState) {}
+
+    func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceGatheringState) {}
+
+    func peerConnection(_ peerConnection: RTCPeerConnection, didGenerate candidate: RTCIceCandidate) {
+        let payload = SignalIceCandidate(
+            candidate: candidate.sdp,
+            sdpMid: candidate.sdpMid,
+            sdpMLineIndex: candidate.sdpMLineIndex
+        )
+        send(SignalMessage(type: "candidate", sdp: nil, candidate: payload))
+    }
+
+    func peerConnection(_ peerConnection: RTCPeerConnection, didRemove candidates: [RTCIceCandidate]) {}
+
+    func peerConnection(_ peerConnection: RTCPeerConnection, didOpen dataChannel: RTCDataChannel) {}
+}
+
+private struct SignalMessage: Codable {
+    let type: String
+    let sdp: String?
+    let candidate: SignalIceCandidate?
+}
+
+private struct SignalIceCandidate: Codable {
+    let candidate: String
+    let sdpMid: String?
+    let sdpMLineIndex: Int32?
+}
