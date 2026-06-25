@@ -18,6 +18,7 @@ const emptyState = document.getElementById("emptyState");
 let localLog = [];
 let currentState = null;
 let lastError = "";
+let currentStreamUrl = "";
 
 function appendLocalLog(line) {
   localLog.push(`[ui] ${line}`);
@@ -43,6 +44,27 @@ function renderLog() {
   diagnosticsLog.scrollTop = diagnosticsLog.scrollHeight;
 }
 
+function setStreamSource(nextUrl) {
+  const normalizedUrl = String(nextUrl || "").trim();
+
+  if (!normalizedUrl) {
+    clearStreamSource();
+    return;
+  }
+
+  if (currentStreamUrl === normalizedUrl && streamImage.getAttribute("src")) {
+    return;
+  }
+
+  currentStreamUrl = normalizedUrl;
+  streamImage.src = normalizedUrl;
+}
+
+function clearStreamSource() {
+  currentStreamUrl = "";
+  streamImage.removeAttribute("src");
+}
+
 function renderState(state) {
   currentState = state;
 
@@ -58,19 +80,25 @@ function renderState(state) {
 
   statusPill.dataset.running = String(Boolean(state.running));
   statusPill.dataset.error = String(Boolean(state.error));
-  statusText.textContent = state.error ? "Error" : state.running ? "Streaming" : "Idle";
+  statusText.textContent = state.error
+    ? "Error"
+    : state.running
+      ? state.streamReady
+        ? "Streaming"
+        : "Starting"
+      : "Idle";
 
   stopButton.disabled = !state.running;
   startButton.disabled = Boolean(state.running);
   openButton.disabled = !state.streamUrl;
 
-  if (state.running) {
+  if (state.running && state.streamReady && state.streamUrl) {
     emptyState.hidden = true;
     streamImage.hidden = false;
-    streamImage.src = `${state.streamUrl}?t=${Date.now()}`;
+    setStreamSource(state.streamUrl);
   } else {
     streamImage.hidden = true;
-    streamImage.removeAttribute("src");
+    clearStreamSource();
     emptyState.hidden = false;
   }
 

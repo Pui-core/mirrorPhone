@@ -24,6 +24,7 @@ const state = {
   command: DEFAULT_COMMAND,
   port: DEFAULT_PORT,
   streamUrl: createStreamUrl(DEFAULT_PORT),
+  streamReady: false,
   startedAt: null,
   tunnelRunning: false,
   tunnelReady: false,
@@ -72,10 +73,18 @@ function updateStreamUrlFromGoIosLog(data) {
         normalizeGoIosStreamUrl(event.url) ||
         (event.port ? `http://127.0.0.1:${event.port}/` : "");
 
-      if (detectedUrl && detectedUrl !== state.streamUrl) {
+      if (!detectedUrl) {
+        continue;
+      }
+
+      state.streamReady = true;
+
+      if (detectedUrl !== state.streamUrl) {
         state.streamUrl = detectedUrl;
         state.port = Number.parseInt(String(event.port || ""), 10) || state.port;
         state.output.push(`[app] Using go-ios stream URL: ${detectedUrl}`);
+      } else {
+        state.output.push(`[app] go-ios stream is ready: ${detectedUrl}`);
       }
     } catch {
       // go-ios emits JSON logs, but keep plain-text log lines harmless.
@@ -103,6 +112,7 @@ function stopMirror() {
 
   if (!mirrorProcess && !tunnelProcess) {
     state.running = false;
+    state.streamReady = false;
     state.startedAt = null;
     state.tunnelRunning = false;
     state.tunnelReady = false;
@@ -124,6 +134,7 @@ function stopMirror() {
   }
 
   state.running = false;
+  state.streamReady = false;
   state.startedAt = null;
   state.tunnelRunning = false;
   state.tunnelReady = false;
@@ -263,6 +274,7 @@ async function startMirror(options = {}) {
   state.command = command;
   state.port = port;
   state.streamUrl = createStreamUrl(port);
+  state.streamReady = false;
   state.running = true;
   state.startedAt = new Date().toISOString();
   state.exitCode = null;
@@ -293,6 +305,7 @@ async function startMirror(options = {}) {
 
   mirrorProcess.on("error", (error) => {
     state.running = false;
+    state.streamReady = false;
     state.startedAt = null;
     state.error =
       error.code === "ENOENT"
@@ -305,6 +318,7 @@ async function startMirror(options = {}) {
 
   mirrorProcess.on("exit", (code, signal) => {
     state.running = false;
+    state.streamReady = false;
     state.startedAt = null;
     state.exitCode = code;
     appendOutput("exit", signal ? `Exited by signal ${signal}` : `Exited with code ${code}`);

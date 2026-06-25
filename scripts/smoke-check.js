@@ -43,6 +43,8 @@ if (tunnelArgs.join(" ") !== "tunnel start --userspace --pair-record-path=C:/pai
 const batchLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.bat"), "utf8");
 const powershellLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.ps1"), "utf8");
 const goIosInstaller = fs.readFileSync(path.join(root, "scripts/install-go-ios.ps1"), "utf8");
+const mainJs = fs.readFileSync(path.join(root, "src/main/main.js"), "utf8");
+const rendererJs = fs.readFileSync(path.join(root, "src/renderer/renderer.js"), "utf8");
 
 if (!batchLauncher.includes("node \"%ELECTRON_INSTALL_JS%\"")) {
   throw new Error("Batch launcher must call Electron install.js directly");
@@ -66,6 +68,18 @@ if (!goIosInstaller.includes("go-ios-win.zip")) {
 
 if (!gitignore.includes("selfIdentity.plist")) {
   throw new Error("Pairing identity file must be gitignored");
+}
+
+if (rendererJs.includes("Date.now()")) {
+  throw new Error("Renderer must not refresh the MJPEG image URL on every state render");
+}
+
+if (!rendererJs.includes("currentStreamUrl") || !rendererJs.includes("setStreamSource(state.streamUrl)")) {
+  throw new Error("Renderer must keep a stable MJPEG image source while streaming");
+}
+
+if (!mainJs.includes("streamReady = true") || !rendererJs.includes("state.streamReady")) {
+  throw new Error("Preview must wait for go-ios to report that the MJPEG server is ready");
 }
 
 console.log("mirrorPhone smoke check passed");

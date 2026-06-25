@@ -68,6 +68,10 @@ npm run check
   the MJPEG stream.
 - If go-ios starts MJPEG on a different port than requested, the app reads the
   actual `starting server` log and switches the preview URL automatically.
+- If the diagnostics log rapidly repeats `starting mjpeg stream for new client`
+  and `client disconnected`, restart the app with the latest build. The preview
+  keeps one stable MJPEG image connection and only reconnects when go-ios reports
+  a different stream URL.
 - If the device does not appear, open Apple Devices or iTunes once, connect the
   iPhone by USB, unlock it, and tap Trust.
 - If the stream starts but the preview is blank, open the stream URL in a
