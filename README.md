@@ -29,6 +29,10 @@ npm install
 npm start
 ```
 
+On Windows, double-click `start-mirrorPhone.bat`. If PowerShell is preferred,
+run `start-mirrorPhone.ps1` from PowerShell. Both launchers install npm
+dependencies first when `node_modules` is missing.
+
 ## Validate
 
 ```bash
