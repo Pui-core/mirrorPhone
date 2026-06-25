@@ -30,8 +30,9 @@ npm start
 ```
 
 On Windows, double-click `start-mirrorPhone.bat`. If PowerShell is preferred,
-run `start-mirrorPhone.ps1` from PowerShell. Both launchers install npm
-dependencies first when `node_modules` is missing.
+run `start-mirrorPhone.ps1` from PowerShell. Both launchers start Electron by
+absolute path at `node_modules\electron\dist\electron.exe`, and install or
+rebuild dependencies first when that Windows executable is missing.
 
 ## Validate
 
