@@ -5,6 +5,8 @@ const {
   DEFAULT_PORT,
   buildDeviceListArgs,
   buildStreamArgs,
+  buildTunnelListArgs,
+  buildTunnelStartArgs,
   createStreamUrl,
   normalizeCommand,
   normalizePort,
@@ -30,7 +32,19 @@ test("builds device check arguments", () => {
   assert.deepEqual(buildDeviceListArgs(), ["list"]);
 });
 
+test("builds userspace tunnel arguments", () => {
+  assert.deepEqual(buildTunnelStartArgs("C:/pair-records"), [
+    "tunnel",
+    "start",
+    "--userspace",
+    "--pair-record-path=C:/pair-records",
+  ]);
+});
+
+test("builds tunnel list arguments", () => {
+  assert.deepEqual(buildTunnelListArgs(), ["tunnel", "ls", "--nojson"]);
+});
+
 test("creates local stream URL", () => {
   assert.equal(createStreamUrl("4444"), "http://127.0.0.1:4444/");
 });
-

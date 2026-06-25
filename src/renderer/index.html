@@ -48,10 +48,19 @@
             </button>
           </div>
 
+          <label class="toggle-row" for="autoTunnelInput">
+            <input id="autoTunnelInput" type="checkbox" checked />
+            <span>Auto tunnel for iOS 17+</span>
+          </label>
+
           <div class="info-panel">
             <div class="metric">
               <span>Stream URL</span>
               <strong id="streamUrl">http://127.0.0.1:3344/</strong>
+            </div>
+            <div class="metric">
+              <span>Tunnel</span>
+              <strong id="tunnelStatus">Stopped</strong>
             </div>
             <div class="metric">
               <span>Started</span>
@@ -90,4 +99,3 @@
     <script src="./renderer.js"></script>
   </body>
 </html>
-

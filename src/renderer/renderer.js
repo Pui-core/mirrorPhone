@@ -4,10 +4,12 @@ const checkButton = document.getElementById("checkButton");
 const startButton = document.getElementById("startButton");
 const stopButton = document.getElementById("stopButton");
 const openButton = document.getElementById("openButton");
+const autoTunnelInput = document.getElementById("autoTunnelInput");
 const clearLogButton = document.getElementById("clearLogButton");
 const statusPill = document.getElementById("statusPill");
 const statusText = document.getElementById("statusText");
 const streamUrl = document.getElementById("streamUrl");
+const tunnelStatus = document.getElementById("tunnelStatus");
 const startedAt = document.getElementById("startedAt");
 const diagnosticsLog = document.getElementById("diagnosticsLog");
 const streamImage = document.getElementById("streamImage");
@@ -47,6 +49,11 @@ function renderState(state) {
   commandInput.value = state.command || commandInput.value;
   portInput.value = state.port || portInput.value;
   streamUrl.textContent = state.streamUrl;
+  tunnelStatus.textContent = state.tunnelReady
+    ? "Ready"
+    : state.tunnelRunning
+      ? "Starting"
+      : "Stopped";
   startedAt.textContent = formatDate(state.startedAt);
 
   statusPill.dataset.running = String(Boolean(state.running));
@@ -81,6 +88,7 @@ function getOptions() {
   return {
     command: commandInput.value,
     port: portInput.value,
+    autoTunnel: autoTunnelInput.checked,
   };
 }
 

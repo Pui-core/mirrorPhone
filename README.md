@@ -8,6 +8,8 @@ renders the MJPEG stream inside an Electron app.
 ## What Works
 
 - Start and stop a local `go-ios` screenshot stream.
+- Start a `go-ios tunnel start --userspace` process before streaming for iOS
+  17+ devices.
 - Render the stream from `http://127.0.0.1:<port>/`.
 - Check whether the `ios` command can list devices.
 - Show process output and errors in the app.
@@ -61,6 +63,9 @@ npm run check
 
 - If the app cannot find `ios`, start from `start-mirrorPhone.bat` so it can
   install and pass `vendor\go-ios\ios.exe` automatically.
+- If an iOS 17+ device reports `needs an active tunnel`, leave Auto tunnel
+  enabled and start again. The app starts a userspace tunnel first, then starts
+  the MJPEG stream.
 - If the device does not appear, open Apple Devices or iTunes once, connect the
   iPhone by USB, unlock it, and tap Trust.
 - If the stream starts but the preview is blank, open the stream URL in a

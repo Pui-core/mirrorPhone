@@ -1,11 +1,14 @@
 const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
+const fs = require("node:fs");
 const {
   DEFAULT_COMMAND,
   DEFAULT_PORT,
   buildDeviceListArgs,
   buildStreamArgs,
+  buildTunnelListArgs,
+  buildTunnelStartArgs,
   createStreamUrl,
   normalizeCommand,
   normalizePort,
@@ -13,6 +16,8 @@ const {
 
 let mainWindow;
 let mirrorProcess = null;
+let tunnelProcess = null;
+let startToken = 0;
 
 const state = {
   running: false,
@@ -20,6 +25,9 @@ const state = {
   port: DEFAULT_PORT,
   streamUrl: createStreamUrl(DEFAULT_PORT),
   startedAt: null,
+  tunnelRunning: false,
+  tunnelReady: false,
+  tunnelStartedAt: null,
   exitCode: null,
   error: "",
   output: [],
@@ -53,28 +61,162 @@ function broadcastState() {
 }
 
 function stopMirror() {
-  if (!mirrorProcess) {
+  startToken += 1;
+
+  if (!mirrorProcess && !tunnelProcess) {
     state.running = false;
     state.startedAt = null;
+    state.tunnelRunning = false;
+    state.tunnelReady = false;
+    state.tunnelStartedAt = null;
     broadcastState();
     return snapshot();
   }
 
-  const processToStop = mirrorProcess;
-  mirrorProcess = null;
-  processToStop.kill();
+  if (mirrorProcess) {
+    const processToStop = mirrorProcess;
+    mirrorProcess = null;
+    processToStop.kill();
+  }
+
+  if (tunnelProcess) {
+    const tunnelToStop = tunnelProcess;
+    tunnelProcess = null;
+    tunnelToStop.kill();
+  }
 
   state.running = false;
   state.startedAt = null;
-  appendOutput("app", "Stopped go-ios stream process.");
+  state.tunnelRunning = false;
+  state.tunnelReady = false;
+  state.tunnelStartedAt = null;
+  appendOutput("app", "Stopped go-ios stream and tunnel processes.");
 
   return snapshot();
 }
 
-function startMirror(options = {}) {
+function delay(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function getPairRecordPath() {
+  const pairRecordPath = path.join(app.getPath("userData"), "go-ios-pair-records");
+  fs.mkdirSync(pairRecordPath, { recursive: true });
+  return pairRecordPath;
+}
+
+function runGoIos(command, args, timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, {
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        ENABLE_GO_IOS_AGENT: "user",
+      },
+    });
+
+    let stdout = "";
+    let stderr = "";
+    const timeout = setTimeout(() => {
+      child.kill();
+      resolve({ ok: false, stdout, stderr, message: "Timed out" });
+    }, timeoutMs);
+
+    child.stdout.on("data", (data) => {
+      stdout += String(data);
+    });
+
+    child.stderr.on("data", (data) => {
+      stderr += String(data);
+    });
+
+    child.on("error", (error) => {
+      clearTimeout(timeout);
+      resolve({ ok: false, stdout, stderr, message: error.message });
+    });
+
+    child.on("exit", (code) => {
+      clearTimeout(timeout);
+      resolve({ ok: code === 0, stdout, stderr, message: `Exited with code ${code}` });
+    });
+  });
+}
+
+async function waitForTunnelReady(command) {
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const result = await runGoIos(command, buildTunnelListArgs(), 3000);
+    const output = `${result.stdout}\n${result.stderr}`;
+
+    if (result.ok && output.includes("UserspaceTUN")) {
+      state.tunnelReady = true;
+      appendOutput("tunnel", "Userspace tunnel is ready.");
+      return true;
+    }
+
+    await delay(1000);
+  }
+
+  appendOutput("tunnel", "Tunnel readiness check timed out. Starting stream anyway.");
+  return false;
+}
+
+async function startTunnel(command) {
+  if (tunnelProcess) {
+    return;
+  }
+
+  const pairRecordPath = getPairRecordPath();
+  const args = buildTunnelStartArgs(pairRecordPath);
+
+  state.tunnelRunning = true;
+  state.tunnelReady = false;
+  state.tunnelStartedAt = new Date().toISOString();
+  appendOutput("app", `Starting tunnel: ${command} ${args.join(" ")}`);
+
+  tunnelProcess = spawn(command, args, {
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: {
+      ...process.env,
+      ENABLE_GO_IOS_AGENT: "user",
+    },
+  });
+
+  tunnelProcess.stdout.on("data", (data) => appendOutput("tunnel:stdout", data));
+  tunnelProcess.stderr.on("data", (data) => appendOutput("tunnel:stderr", data));
+
+  tunnelProcess.on("error", (error) => {
+    state.tunnelRunning = false;
+    state.tunnelReady = false;
+    state.tunnelStartedAt = null;
+    state.error = error.message;
+    appendOutput("tunnel:error", error.message);
+    tunnelProcess = null;
+    broadcastState();
+  });
+
+  tunnelProcess.on("exit", (code, signal) => {
+    state.tunnelRunning = false;
+    state.tunnelReady = false;
+    state.tunnelStartedAt = null;
+    appendOutput("tunnel:exit", signal ? `Exited by signal ${signal}` : `Exited with code ${code}`);
+    tunnelProcess = null;
+    broadcastState();
+  });
+
+  await delay(1200);
+  await waitForTunnelReady(command);
+}
+
+async function startMirror(options = {}) {
   if (mirrorProcess) {
     stopMirror();
   }
+
+  const currentStartToken = (startToken += 1);
 
   const command = normalizeCommand(options.command);
   const port = normalizePort(options.port);
@@ -90,9 +232,22 @@ function startMirror(options = {}) {
   state.output = [`[app] Starting: ${command} ${args.join(" ")}`];
   broadcastState();
 
+  if (options.autoTunnel !== false) {
+    await startTunnel(command);
+  }
+
+  if (currentStartToken !== startToken) {
+    appendOutput("app", "Start was cancelled before stream launch.");
+    return snapshot();
+  }
+
   mirrorProcess = spawn(command, args, {
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
+    env: {
+      ...process.env,
+      ENABLE_GO_IOS_AGENT: "user",
+    },
   });
 
   mirrorProcess.stdout.on("data", (data) => appendOutput("stdout", data));
@@ -211,6 +366,11 @@ app.on("before-quit", () => {
   if (mirrorProcess) {
     mirrorProcess.kill();
     mirrorProcess = null;
+  }
+
+  if (tunnelProcess) {
+    tunnelProcess.kill();
+    tunnelProcess = null;
   }
 });
 

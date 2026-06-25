@@ -190,6 +190,21 @@ input:focus {
   gap: 10px;
 }
 
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.toggle-row input {
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--accent);
+}
+
 .primary {
   background: var(--accent);
   color: #ffffff;
@@ -408,4 +423,3 @@ input:focus {
     min-height: 240px;
   }
 }
-

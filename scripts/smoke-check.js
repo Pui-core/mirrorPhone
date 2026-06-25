@@ -1,6 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const { buildStreamArgs, normalizePort } = require("../src/main/go-ios");
+const { buildStreamArgs, buildTunnelStartArgs, normalizePort } = require("../src/main/go-ios");
 
 const root = path.resolve(__dirname, "..");
 const requiredFiles = [
@@ -31,6 +31,11 @@ if (port !== 3344) {
 
 if (args.join(" ") !== "screenshot --stream --port=3344") {
   throw new Error(`Unexpected go-ios args: ${args.join(" ")}`);
+}
+
+const tunnelArgs = buildTunnelStartArgs("C:/pair-records");
+if (tunnelArgs.join(" ") !== "tunnel start --userspace --pair-record-path=C:/pair-records") {
+  throw new Error(`Unexpected go-ios tunnel args: ${tunnelArgs.join(" ")}`);
 }
 
 const batchLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.bat"), "utf8");

@@ -22,6 +22,20 @@ function buildStreamArgs(port) {
   return ["screenshot", "--stream", `--port=${normalizePort(port)}`];
 }
 
+function buildTunnelStartArgs(pairRecordPath) {
+  const args = ["tunnel", "start", "--userspace"];
+
+  if (pairRecordPath) {
+    args.push(`--pair-record-path=${pairRecordPath}`);
+  }
+
+  return args;
+}
+
+function buildTunnelListArgs() {
+  return ["tunnel", "ls", "--nojson"];
+}
+
 function buildDeviceListArgs() {
   return ["list"];
 }
@@ -35,6 +49,8 @@ module.exports = {
   DEFAULT_PORT,
   buildDeviceListArgs,
   buildStreamArgs,
+  buildTunnelListArgs,
+  buildTunnelStartArgs,
   createStreamUrl,
   normalizeCommand,
   normalizePort,
