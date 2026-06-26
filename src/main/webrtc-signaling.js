@@ -198,6 +198,7 @@ class WebRtcSignalingServer {
     this.httpServer = null;
     this.wsServer = null;
     this.clients = new Map();
+    this.senderBacklog = [];
     this.nextClientId = 1;
     this.port = DEFAULT_WEBRTC_SIGNAL_PORT;
   }
@@ -243,6 +244,7 @@ class WebRtcSignalingServer {
     }
 
     this.clients.clear();
+    this.senderBacklog = [];
 
     await new Promise((resolve) => {
       this.wsServer.close(() => {
@@ -267,6 +269,9 @@ class WebRtcSignalingServer {
       clients,
       receiverUrl: urls.receiverUrl,
       receiverUrls: urls.receiverUrls,
+      receiverStatsUrl: urls.receiverStatsUrl,
+      receiverStatsUrls: urls.receiverStatsUrls,
+      senderCandidates: urls.senderCandidates,
       senderUrls: urls.senderUrls,
     };
   }
@@ -331,8 +336,14 @@ class WebRtcSignalingServer {
     const id = this.nextClientId;
     this.nextClientId += 1;
     this.clients.set(websocket, { id, role });
+
+    if (role === "sender") {
+      this.senderBacklog = [];
+    }
+
     this.emit("log", `${role}#${id} connected.`);
     this.emit("status", this.status());
+    this.replayBacklog(websocket, role, id);
 
     websocket.on("message", (payload) => {
       this.relayMessage(websocket, payload);
@@ -344,6 +355,10 @@ class WebRtcSignalingServer {
 
       if (client) {
         this.emit("log", `${client.role}#${client.id} disconnected.`);
+      }
+
+      if (client?.role === "sender" && this.clientCounts().senders === 0) {
+        this.senderBacklog = [];
       }
 
       this.emit("status", this.status());
@@ -365,6 +380,8 @@ class WebRtcSignalingServer {
       this.emit("log", `Ignored invalid signaling payload from ${sender.role}#${sender.id}.`);
       return;
     }
+
+    this.cacheSignalingMessage(sender, message);
 
     const targetRole = sender.role === "sender" ? "receiver" : "sender";
     const data = JSON.stringify({
@@ -390,6 +407,41 @@ class WebRtcSignalingServer {
       to: targetRole,
       delivered,
     });
+  }
+
+  cacheSignalingMessage(sender, message) {
+    if (sender.role !== "sender") {
+      return;
+    }
+
+    const type = String(message.type || "");
+
+    if (type === "offer") {
+      this.senderBacklog = [];
+    }
+
+    if (type !== "offer" && type !== "candidate") {
+      return;
+    }
+
+    this.senderBacklog.push({
+      ...message,
+      fromRole: sender.role,
+      fromId: sender.id,
+    });
+    this.senderBacklog = this.senderBacklog.slice(-32);
+  }
+
+  replayBacklog(websocket, role, id) {
+    if (role !== "receiver" || !this.senderBacklog.length || websocket.readyState !== WebSocket.OPEN) {
+      return;
+    }
+
+    for (const message of this.senderBacklog) {
+      websocket.send(JSON.stringify(message));
+    }
+
+    this.emit("log", `Replayed ${this.senderBacklog.length} sender signaling message(s) to receiver#${id}.`);
   }
 
   serveFile(response, fileName, contentType) {

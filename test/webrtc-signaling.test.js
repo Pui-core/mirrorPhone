@@ -60,6 +60,8 @@ test("serves the WebRTC receiver page", async () => {
 
   const status = await server.start(0);
   assert.equal(status.running, true);
+  assert.equal(status.receiverStatsUrl, `${status.receiverUrl}?stats=1`);
+  assert.ok(status.senderCandidates.some((candidate) => candidate.address === "127.0.0.1"));
 
   try {
     const response = await fetch(status.receiverUrl);
@@ -96,6 +98,36 @@ test("relays signaling messages between sender and receiver", async () => {
   } finally {
     sender.close();
     receiver.close();
+    await server.stop();
+  }
+});
+
+test("replays sender offer when receiver connects after broadcast starts", async () => {
+  const server = new WebRtcSignalingServer({
+    rootDir: path.resolve(__dirname, "../src/webrtc"),
+  });
+
+  const status = await server.start(0);
+  const senderUrl = `ws://127.0.0.1:${status.port}/ws/sender`;
+  const receiverUrl = `ws://127.0.0.1:${status.port}/ws/receiver`;
+  const sender = new WebSocket(senderUrl);
+  let receiver;
+
+  try {
+    await waitForOpen(sender);
+    sender.send(JSON.stringify({ type: "offer", sdp: "late-receiver-offer" }));
+
+    receiver = new WebSocket(receiverUrl);
+    const replayedMessage = waitForMessage(receiver);
+    await waitForOpen(receiver);
+
+    const message = await replayedMessage;
+    assert.equal(message.type, "offer");
+    assert.equal(message.sdp, "late-receiver-offer");
+    assert.equal(message.fromRole, "sender");
+  } finally {
+    sender.close();
+    receiver?.close();
     await server.stop();
   }
 });

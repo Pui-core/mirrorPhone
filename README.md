@@ -140,7 +140,12 @@ npm run check
   window directly so go-ios has fewer MJPEG clients to serve.
 - If ReplayKit/WebRTC cannot connect, make sure `Copy iPhone` uses the normal
   Windows LAN address, not Tailscale, WSL, Hyper-V, VirtualBox, Bluetooth, or
-  `169.254.x.x`. Test `http://<that-ip>:8787/health` from iPhone Safari first.
+  `169.254.x.x`. In the iOS ReplayMirror app, tap `Test Receiver` after saving
+  the `ws://.../ws/sender` URL. It checks `http://<that-ip>:8787/health` and
+  triggers the iOS local network permission before you start the broadcast.
+- If WebRTC still stays blank, open `RTC View` before or after starting the
+  iPhone broadcast. The signaling server replays the latest sender offer to late
+  receivers, so the order no longer has to be exact.
 - If `ReplayMirrorBroadcast` does not appear in the iPhone Broadcast list,
   reinstall the latest ReplayMirror build. The Broadcast Upload Extension must
   declare `RPBroadcastProcessModeSampleBuffer` in its appex Info.plist and must

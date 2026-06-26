@@ -1,9 +1,12 @@
+import Foundation
 import ReplayKit
 import SwiftUI
 import UIKit
 
 struct ContentView: View {
     @State private var senderURL = MirrorSettings.loadSenderURLString()
+    @State private var receiverStatus = "Not checked"
+    @State private var checkingReceiver = false
 
     var body: some View {
         NavigationStack {
@@ -17,6 +20,17 @@ struct ContentView: View {
                     Button("Save URL") {
                         MirrorSettings.saveSenderURL(senderURL)
                     }
+
+                    Button(checkingReceiver ? "Testing Receiver..." : "Test Receiver") {
+                        Task {
+                            await testReceiver()
+                        }
+                    }
+                    .disabled(checkingReceiver)
+
+                    Text(receiverStatus)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
 
                 Section("Broadcast") {
@@ -33,6 +47,56 @@ struct ContentView: View {
         .onDisappear {
             MirrorSettings.saveSenderURL(senderURL)
         }
+    }
+
+    @MainActor
+    private func testReceiver() async {
+        MirrorSettings.saveSenderURL(senderURL)
+
+        guard let healthURL = Self.healthURL(from: senderURL) else {
+            receiverStatus = "Invalid sender URL."
+            return
+        }
+
+        checkingReceiver = true
+        defer {
+            checkingReceiver = false
+        }
+
+        do {
+            var request = URLRequest(url: healthURL)
+            request.timeoutInterval = 4
+            let (_, response) = try await URLSession.shared.data(for: request)
+
+            if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
+                receiverStatus = "Receiver reachable."
+            } else {
+                receiverStatus = "Receiver responded, but not OK."
+            }
+        } catch {
+            receiverStatus = "Receiver unreachable: \(error.localizedDescription)"
+        }
+    }
+
+    private static func healthURL(from senderURL: String) -> URL? {
+        let trimmedURL = senderURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard var components = URLComponents(string: trimmedURL) else {
+            return nil
+        }
+
+        switch components.scheme?.lowercased() {
+        case "ws":
+            components.scheme = "http"
+        case "wss":
+            components.scheme = "https"
+        default:
+            return nil
+        }
+
+        components.path = "/health"
+        components.query = nil
+        components.fragment = nil
+        return components.url
     }
 }
 

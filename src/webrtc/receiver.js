@@ -9,6 +9,8 @@ let statsTimer = null;
 let renderFps = null;
 let decodeFps = null;
 let frameCallbackToken = 0;
+let messageQueue = Promise.resolve();
+let pendingRemoteCandidates = [];
 
 const urlParams = new URLSearchParams(window.location.search);
 const statsEnabled = urlParams.get("stats") === "1";
@@ -53,6 +55,7 @@ function closePeerConnection() {
   peerConnection.onconnectionstatechange = null;
   peerConnection.close();
   peerConnection = null;
+  pendingRemoteCandidates = [];
 }
 
 function createPeerConnection() {
@@ -93,6 +96,19 @@ function createPeerConnection() {
   };
 
   return peerConnection;
+}
+
+async function flushPendingRemoteCandidates() {
+  if (!peerConnection || !peerConnection.remoteDescription) {
+    return;
+  }
+
+  const candidates = pendingRemoteCandidates;
+  pendingRemoteCandidates = [];
+
+  for (const candidate of candidates) {
+    await peerConnection.addIceCandidate(candidate);
+  }
 }
 
 function formatFps(value) {
@@ -214,6 +230,7 @@ async function handleOffer(message) {
 
   const answer = await peer.createAnswer();
   await peer.setLocalDescription(answer);
+  await flushPendingRemoteCandidates();
 
   send({
     type: "answer",
@@ -222,7 +239,13 @@ async function handleOffer(message) {
 }
 
 async function handleCandidate(message) {
-  if (!peerConnection || !message.candidate) {
+  if (!message.candidate) {
+    return;
+  }
+
+  if (!peerConnection || !peerConnection.remoteDescription) {
+    pendingRemoteCandidates.push(message.candidate);
+    pendingRemoteCandidates = pendingRemoteCandidates.slice(-64);
     return;
   }
 
@@ -261,7 +284,7 @@ function connect() {
   });
 
   socket.addEventListener("message", (event) => {
-    handleMessage(event).catch((error) => {
+    messageQueue = messageQueue.then(() => handleMessage(event)).catch((error) => {
       setStatus(error.message);
     });
   });

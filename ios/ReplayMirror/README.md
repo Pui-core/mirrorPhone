@@ -58,9 +58,10 @@ Shared/               -> both targets
 
 1. Build and install the host app to the iPhone.
 2. Open the app and paste the `ws://.../ws/sender` URL shown by mirrorPhone.
-3. Tap `Open Broadcast List`.
-4. Select `ReplayMirrorBroadcast` from the iOS broadcast picker.
-5. Open `http://127.0.0.1:8787/receiver` in OBS Browser Source or click
+3. Tap `Test Receiver` and confirm the Windows receiver is reachable.
+4. Tap `Open Broadcast List`.
+5. Select `ReplayMirrorBroadcast` from the iOS broadcast picker.
+6. Open `http://127.0.0.1:8787/receiver` in OBS Browser Source or click
    `RTC View` in mirrorPhone.
 
 ## Notes
@@ -74,6 +75,9 @@ Shared/               -> both targets
 - The extension bundle must include the dynamic `WebRTC.framework` dependency.
   An appex with an unresolved framework can build successfully but fail to
   register as an available broadcast target on the device.
+- The host app and Broadcast Upload Extension both allow local `ws://` and
+  `http://` receiver access through App Transport Security settings. The
+  prototype is intended for trusted LAN testing only.
 - The WebRTC signaling server is LAN-only and has no authentication. Use it on
   a trusted local network.
 - USB-only transport is not implemented in this prototype. First validate the

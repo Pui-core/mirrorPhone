@@ -1,5 +1,6 @@
 import CoreMedia
 import Foundation
+import OSLog
 import WebRTC
 
 final class BroadcastWebRTCClient: NSObject {
@@ -12,14 +13,20 @@ final class BroadcastWebRTCClient: NSObject {
     private let queue = DispatchQueue(label: "mirrorphone.replaykit.webrtc")
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
+    private let logger = Logger(subsystem: "com.pui-core.mirrorphone", category: "ReplayMirrorBroadcast")
 
     private var factory: RTCPeerConnectionFactory?
     private var peerConnection: RTCPeerConnection?
     private var videoSource: RTCVideoSource?
     private var capturer: RTCVideoCapturer?
+    private var urlSession: URLSession?
     private var webSocket: URLSessionWebSocketTask?
+    private var pendingRemoteCandidates: [RTCIceCandidate] = []
+    private var remoteDescriptionSet = false
+    private var offerStarted = false
     private var paused = false
     private var started = false
+    private var sentVideoFrameCount = 0
 
     func start(signalingURL: URL) {
         queue.async {
@@ -28,6 +35,7 @@ final class BroadcastWebRTCClient: NSObject {
             }
 
             self.started = true
+            self.logger.info("Starting WebRTC sender: \(signalingURL.absoluteString, privacy: .public)")
             RTCInitializeSSL()
 
             let encoderFactory = RTCDefaultVideoEncoderFactory()
@@ -60,6 +68,10 @@ final class BroadcastWebRTCClient: NSObject {
             self.videoSource = videoSource
             self.capturer = capturer
             self.peerConnection = peerConnection
+            self.pendingRemoteCandidates = []
+            self.remoteDescriptionSet = false
+            self.offerStarted = false
+            self.sentVideoFrameCount = 0
 
             self.connectSignaling(url: signalingURL)
         }
@@ -75,13 +87,20 @@ final class BroadcastWebRTCClient: NSObject {
         queue.async {
             self.webSocket?.cancel(with: .goingAway, reason: nil)
             self.webSocket = nil
+            self.urlSession?.invalidateAndCancel()
+            self.urlSession = nil
             self.peerConnection?.close()
             self.peerConnection = nil
             self.videoSource = nil
             self.capturer = nil
             self.factory = nil
+            self.pendingRemoteCandidates = []
+            self.remoteDescriptionSet = false
+            self.offerStarted = false
+            self.sentVideoFrameCount = 0
             self.started = false
             RTCCleanupSSL()
+            self.logger.info("Stopped WebRTC sender")
         }
     }
 
@@ -101,18 +120,39 @@ final class BroadcastWebRTCClient: NSObject {
             let rtcBuffer = RTCCVPixelBuffer(pixelBuffer: imageBuffer)
             let frame = RTCVideoFrame(buffer: rtcBuffer, rotation: ._0, timeStampNs: timestampNs)
             videoSource.capturer(capturer, didCapture: frame)
+
+            if self.sentVideoFrameCount == 0 {
+                self.logger.info("First ReplayKit video frame captured")
+            }
+
+            self.sentVideoFrameCount += 1
         }
     }
 
     private func connectSignaling(url: URL) {
-        let task = URLSession(configuration: .default).webSocketTask(with: url)
+        let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+        let task = session.webSocketTask(with: url)
+        urlSession = session
         webSocket = task
         task.resume()
         receiveLoop()
 
-        queue.asyncAfter(deadline: .now() + 0.35) {
-            self.createOffer()
+        queue.asyncAfter(deadline: .now() + 2.0) {
+            guard self.webSocket === task else {
+                return
+            }
+
+            self.createOfferIfNeeded()
         }
+    }
+
+    private func createOfferIfNeeded() {
+        guard !offerStarted else {
+            return
+        }
+
+        offerStarted = true
+        createOffer()
     }
 
     private func createOffer() {
@@ -126,6 +166,9 @@ final class BroadcastWebRTCClient: NSObject {
 
         peerConnection?.offer(for: constraints) { [weak self] sdp, error in
             guard let self, let sdp, error == nil else {
+                self?.queue.async {
+                    self?.offerStarted = false
+                }
                 return
             }
 
@@ -135,6 +178,7 @@ final class BroadcastWebRTCClient: NSObject {
                 }
 
                 self.send(SignalMessage(type: "offer", sdp: sdp.sdp, candidate: nil))
+                self.logger.info("Sent WebRTC offer")
             }
         }
     }
@@ -149,7 +193,8 @@ final class BroadcastWebRTCClient: NSObject {
             case .success(let message):
                 self.handleWebSocketMessage(message)
                 self.receiveLoop()
-            case .failure:
+            case .failure(let error):
+                self.logger.error("WebSocket receive failed: \(error.localizedDescription, privacy: .public)")
                 break
             }
         }
@@ -177,14 +222,52 @@ final class BroadcastWebRTCClient: NSObject {
     private func handleSignal(_ message: SignalMessage) {
         if message.type == "answer", let sdp = message.sdp {
             let answer = RTCSessionDescription(type: .answer, sdp: sdp)
-            peerConnection?.setRemoteDescription(answer, completionHandler: { _ in })
+            peerConnection?.setRemoteDescription(answer, completionHandler: { [weak self] error in
+                self?.queue.async {
+                    guard let self else {
+                        return
+                    }
+
+                    if let error {
+                        self.logger.error("Failed to set answer: \(error.localizedDescription, privacy: .public)")
+                        return
+                    }
+
+                    self.remoteDescriptionSet = true
+                    self.flushPendingRemoteCandidates()
+                    self.logger.info("Received WebRTC answer")
+                }
+            })
         } else if message.type == "candidate", let candidate = message.candidate {
             let iceCandidate = RTCIceCandidate(
                 sdp: candidate.candidate,
                 sdpMLineIndex: candidate.sdpMLineIndex ?? 0,
                 sdpMid: candidate.sdpMid
             )
-            peerConnection?.add(iceCandidate)
+            addRemoteCandidate(iceCandidate)
+        }
+    }
+
+    private func addRemoteCandidate(_ candidate: RTCIceCandidate) {
+        guard remoteDescriptionSet else {
+            pendingRemoteCandidates.append(candidate)
+            pendingRemoteCandidates = Array(pendingRemoteCandidates.suffix(64))
+            return
+        }
+
+        peerConnection?.add(candidate)
+    }
+
+    private func flushPendingRemoteCandidates() {
+        guard remoteDescriptionSet else {
+            return
+        }
+
+        let candidates = pendingRemoteCandidates
+        pendingRemoteCandidates = []
+
+        for candidate in candidates {
+            peerConnection?.add(candidate)
         }
     }
 
@@ -196,7 +279,11 @@ final class BroadcastWebRTCClient: NSObject {
             return
         }
 
-        webSocket?.send(.string(text)) { _ in }
+        webSocket?.send(.string(text)) { [weak self] error in
+            if let error {
+                self?.logger.error("WebSocket send failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     private func configureVideoSender(_ sender: RTCRtpSender) {
@@ -241,6 +328,38 @@ extension BroadcastWebRTCClient: RTCPeerConnectionDelegate {
     func peerConnection(_ peerConnection: RTCPeerConnection, didRemove candidates: [RTCIceCandidate]) {}
 
     func peerConnection(_ peerConnection: RTCPeerConnection, didOpen dataChannel: RTCDataChannel) {}
+}
+
+extension BroadcastWebRTCClient: URLSessionWebSocketDelegate {
+    func urlSession(
+        _ session: URLSession,
+        webSocketTask: URLSessionWebSocketTask,
+        didOpenWithProtocol protocol: String?
+    ) {
+        queue.async {
+            guard self.webSocket === webSocketTask else {
+                return
+            }
+
+            self.logger.info("WebSocket opened")
+            self.createOfferIfNeeded()
+        }
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        webSocketTask: URLSessionWebSocketTask,
+        didCloseWith closeCode: URLSessionWebSocketTask.CloseCode,
+        reason: Data?
+    ) {
+        queue.async {
+            guard self.webSocket === webSocketTask else {
+                return
+            }
+
+            self.logger.info("WebSocket closed: \(closeCode.rawValue, privacy: .public)")
+        }
+    }
 }
 
 private struct SignalMessage: Codable {

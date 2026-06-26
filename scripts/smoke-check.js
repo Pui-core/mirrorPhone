@@ -73,6 +73,7 @@ const iosBroadcastInfoPlist = fs.readFileSync(
 );
 const iosProject = fs.readFileSync(path.join(root, "ios/ReplayMirror/project.yml"), "utf8");
 const iosHostApp = fs.readFileSync(path.join(root, "ios/ReplayMirror/HostApp/ContentView.swift"), "utf8");
+const iosHostAppInfoPlist = fs.readFileSync(path.join(root, "ios/ReplayMirror/HostApp/Info.plist"), "utf8");
 const iosBroadcastClient = fs.readFileSync(
   path.join(root, "ios/ReplayMirror/BroadcastExtension/BroadcastWebRTCClient.swift"),
   "utf8"
@@ -180,7 +181,8 @@ if (
   !mainJs.includes("mirror:start-webrtc") ||
   !mainJs.includes("WebRtcSignalingServer") ||
   !preloadJs.includes("startWebRtc") ||
-  !rendererHtml.includes("startWebRtcButton")
+  !rendererHtml.includes("startWebRtcButton") ||
+  !mainJs.includes("senderCandidates")
 ) {
   throw new Error("WebRTC signaling controls must be wired through main, preload, and renderer");
 }
@@ -188,7 +190,9 @@ if (
 if (
   !receiverHtml.includes("remoteVideo") ||
   !receiverJs.includes("RTCPeerConnection") ||
-  !receiverJs.includes("/ws/receiver")
+  !receiverJs.includes("/ws/receiver") ||
+  !receiverJs.includes("messageQueue") ||
+  !receiverJs.includes("pendingRemoteCandidates")
 ) {
   throw new Error("WebRTC receiver page must create a browser RTCPeerConnection");
 }
@@ -197,7 +201,10 @@ if (
   !iosSampleHandler.includes("RPBroadcastSampleHandler") ||
   !iosBroadcastClient.includes("RTCPeerConnectionFactory") ||
   !iosBroadcastClient.includes("CMSampleBufferGetImageBuffer") ||
-  !iosBroadcastClient.includes("RTCVideoFrame")
+  !iosBroadcastClient.includes("RTCVideoFrame") ||
+  !iosBroadcastClient.includes("URLSessionWebSocketDelegate") ||
+  !iosBroadcastClient.includes("createOfferIfNeeded") ||
+  !iosBroadcastClient.includes("pendingRemoteCandidates")
 ) {
   throw new Error("iOS ReplayKit prototype must feed CMSampleBuffer video into WebRTC");
 }
@@ -212,6 +219,24 @@ if (
 
 if (!iosHostApp.includes("picker.preferredExtension = nil") || !iosHostApp.includes("Open Broadcast List")) {
   throw new Error("Host app must open the unfiltered iOS broadcast picker");
+}
+
+if (!iosHostApp.includes("Test Receiver") || !iosHostApp.includes("/health")) {
+  throw new Error("Host app must let the user test the Windows WebRTC receiver URL");
+}
+
+for (const [name, plist] of [
+  ["ReplayMirror", iosHostAppInfoPlist],
+  ["ReplayMirrorBroadcast", iosBroadcastInfoPlist],
+]) {
+  if (
+    !plist.includes("NSAppTransportSecurity") ||
+    !plist.includes("NSAllowsArbitraryLoads") ||
+    !plist.includes("NSAllowsLocalNetworking") ||
+    !plist.includes("NSLocalNetworkUsageDescription")
+  ) {
+    throw new Error(`${name} must allow local ws/http signaling for ReplayKit WebRTC`);
+  }
 }
 
 if (
