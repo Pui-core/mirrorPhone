@@ -362,11 +362,19 @@ select:focus {
   z-index: 2;
 }
 
-#streamImage {
+#streamImage,
+#webRtcPreview {
   width: 100%;
   height: 100%;
-  object-fit: contain;
   background: #000000;
+}
+
+#streamImage {
+  object-fit: contain;
+}
+
+#webRtcPreview {
+  border: 0;
 }
 
 .empty-state {
@@ -379,7 +387,8 @@ select:focus {
 }
 
 .empty-state[hidden],
-#streamImage[hidden] {
+#streamImage[hidden],
+#webRtcPreview[hidden] {
   display: none;
 }
 

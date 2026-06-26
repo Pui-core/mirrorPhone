@@ -68,10 +68,12 @@ The MJPEG path is limited by screenshot capture. For higher FPS, use the
 ReplayKit/WebRTC experiment:
 
 1. In mirrorPhone, click `Start RTC`.
-2. Click `Copy OBS` and add that URL as an OBS Browser Source.
-3. Click `Copy iPhone` and paste that `ws://.../ws/sender` URL into the iOS
+2. The main mirrorPhone preview connects to the WebRTC receiver automatically.
+3. Click `Copy OBS` and add that URL as an OBS Browser Source when OBS capture
+   is needed.
+4. Click `Copy iPhone` and paste that `ws://.../ws/sender` URL into the iOS
    ReplayMirror app.
-4. Open `ReplayMirror`, tap `Open Broadcast List`, and start
+5. Open `ReplayMirror`, tap `Open Broadcast List`, and start
    `ReplayMirrorBroadcast` on the iPhone.
 
 The receiver URL is usually:
@@ -144,8 +146,10 @@ npm run check
   the `ws://.../ws/sender` URL. It checks `http://<that-ip>:8787/health` and
   triggers the iOS local network permission before you start the broadcast.
 - If WebRTC still stays blank, open `RTC View` before or after starting the
-  iPhone broadcast. The signaling server replays the latest sender offer to late
-  receivers, so the order no longer has to be exact.
+  iPhone broadcast, or check that `RTC Peers` shows at least `1 receiver`.
+  The main preview connects as a receiver automatically after `Start RTC`.
+  The signaling server replays the latest sender offer to late receivers, so the
+  order no longer has to be exact.
 - If `ReplayMirrorBroadcast` does not appear in the iPhone Broadcast list,
   reinstall the latest ReplayMirror build. The Broadcast Upload Extension must
   declare `RPBroadcastProcessModeSampleBuffer` in its appex Info.plist and must

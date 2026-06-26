@@ -182,6 +182,8 @@ if (
   !mainJs.includes("WebRtcSignalingServer") ||
   !preloadJs.includes("startWebRtc") ||
   !rendererHtml.includes("startWebRtcButton") ||
+  !rendererHtml.includes("webRtcPreview") ||
+  !rendererJs.includes("setWebRtcPreviewSource") ||
   !mainJs.includes("senderCandidates")
 ) {
   throw new Error("WebRTC signaling controls must be wired through main, preload, and renderer");

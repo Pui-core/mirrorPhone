@@ -29,6 +29,7 @@ const tunnelStatus = document.getElementById("tunnelStatus");
 const startedAt = document.getElementById("startedAt");
 const diagnosticsLog = document.getElementById("diagnosticsLog");
 const streamImage = document.getElementById("streamImage");
+const webRtcPreview = document.getElementById("webRtcPreview");
 const emptyState = document.getElementById("emptyState");
 const emptyMessage = document.getElementById("emptyMessage");
 
@@ -36,6 +37,7 @@ let localLog = [];
 let currentState = null;
 let lastError = "";
 let currentStreamUrl = "";
+let currentWebRtcPreviewUrl = "";
 let deviceSelectionTouched = false;
 let userSelectedUdid = "";
 
@@ -109,6 +111,27 @@ function clearStreamSource() {
   streamImage.removeAttribute("src");
 }
 
+function setWebRtcPreviewSource(nextUrl) {
+  const normalizedUrl = String(nextUrl || "").trim();
+
+  if (!normalizedUrl) {
+    clearWebRtcPreviewSource();
+    return;
+  }
+
+  if (currentWebRtcPreviewUrl === normalizedUrl && webRtcPreview.getAttribute("src")) {
+    return;
+  }
+
+  currentWebRtcPreviewUrl = normalizedUrl;
+  webRtcPreview.src = normalizedUrl;
+}
+
+function clearWebRtcPreviewSource() {
+  currentWebRtcPreviewUrl = "";
+  webRtcPreview.removeAttribute("src");
+}
+
 function renderState(state) {
   currentState = state;
   const canUseStream = Boolean(state.streamReady && state.streamUrl);
@@ -132,6 +155,8 @@ function renderState(state) {
   const webRtcClientText = webRtcRunning
     ? `${webRtc.clients?.senders || 0} sender / ${webRtc.clients?.receivers || 0} receiver`
     : "Stopped";
+  const webRtcPreviewUrl = webRtc.receiverStatsUrl || (webRtc.receiverUrl ? `${webRtc.receiverUrl}?stats=1` : "");
+  const canUseWebRtcPreview = Boolean(webRtcRunning && webRtcPreviewUrl);
 
   commandInput.value = state.command || commandInput.value;
   portInput.value = state.port || portInput.value;
@@ -157,6 +182,8 @@ function renderState(state) {
       ? state.streamReady
         ? "Streaming"
         : "Starting"
+      : webRtcRunning
+        ? "RTC"
       : "Idle";
 
   stopButton.disabled = !state.running;
@@ -170,17 +197,29 @@ function renderState(state) {
   copyWebRtcReceiverButton.disabled = !webRtcRunning;
   copyWebRtcSenderButton.disabled = !webRtcRunning;
 
-  if (state.running && canUseStream && previewEnabled) {
+  if (canUseWebRtcPreview && previewEnabled) {
+    emptyState.hidden = true;
+    streamImage.hidden = true;
+    clearStreamSource();
+    webRtcPreview.hidden = false;
+    setWebRtcPreviewSource(webRtcPreviewUrl);
+  } else if (state.running && canUseStream && previewEnabled) {
     emptyState.hidden = true;
     streamImage.hidden = false;
+    webRtcPreview.hidden = true;
+    clearWebRtcPreviewSource();
     setStreamSource(state.streamUrl);
   } else {
     streamImage.hidden = true;
     clearStreamSource();
+    webRtcPreview.hidden = true;
+    clearWebRtcPreviewSource();
     emptyState.hidden = false;
     emptyMessage.textContent =
-      state.running && canUseStream && !previewEnabled
+      (canUseWebRtcPreview || (state.running && canUseStream)) && !previewEnabled
         ? "In-app preview is paused."
+        : webRtcRunning
+          ? "Waiting for ReplayKit broadcast from iPhone."
         : "Connect an iPhone, trust this PC, then start the stream.";
   }
 
@@ -294,6 +333,7 @@ previewEnabledInput.addEventListener("change", () => {
 startWebRtcButton.addEventListener("click", async () => {
   appendLocalLog("Starting WebRTC receiver.");
   renderState(await window.mirrorPhone.startWebRtc({ port: webRtcPortInput.value }));
+  appendLocalLog("In-app WebRTC preview is active. RTC Peers should show at least 1 receiver.");
 });
 
 stopWebRtcButton.addEventListener("click", async () => {
