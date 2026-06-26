@@ -1,0 +1,253 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const { buildStreamArgs, buildTunnelStartArgs, normalizePort } = require("../src/main/go-ios");
+const { createSignalUrls, normalizeSignalPort } = require("../src/main/webrtc-signaling");
+
+const root = path.resolve(__dirname, "..");
+const requiredFiles = [
+  "src/main/main.js",
+  "src/main/go-ios.js",
+  "src/preload/preload.js",
+  "src/main/webrtc-signaling.js",
+  "src/renderer/index.html",
+  "src/renderer/obs.css",
+  "src/renderer/obs.html",
+  "src/renderer/obs.js",
+  "src/renderer/renderer.js",
+  "src/renderer/styles.css",
+  "src/webrtc/receiver.css",
+  "src/webrtc/receiver.html",
+  "src/webrtc/receiver.js",
+  "ios/ReplayMirror/README.md",
+  "ios/ReplayMirror/project.yml",
+  "ios/ReplayMirror/HostApp/ContentView.swift",
+  "ios/ReplayMirror/BroadcastExtension/Info.plist",
+  "ios/ReplayMirror/BroadcastExtension/BroadcastWebRTCClient.swift",
+  "ios/ReplayMirror/BroadcastExtension/SampleHandler.swift",
+  "ios/ReplayMirror/Shared/MirrorSettings.swift",
+  "scripts/install-go-ios.ps1",
+  "start-mirrorPhone.bat",
+  "start-mirrorPhone.ps1",
+];
+
+const gitignore = fs.readFileSync(path.join(root, ".gitignore"), "utf8");
+
+for (const file of requiredFiles) {
+  const fullPath = path.join(root, file);
+  if (!fs.existsSync(fullPath)) {
+    throw new Error(`Missing required file: ${file}`);
+  }
+}
+
+const port = normalizePort("3344");
+const args = buildStreamArgs(port);
+
+if (port !== 3344) {
+  throw new Error("Port normalization failed");
+}
+
+if (args.join(" ") !== "screenshot --stream --port=3344") {
+  throw new Error(`Unexpected go-ios args: ${args.join(" ")}`);
+}
+
+const tunnelArgs = buildTunnelStartArgs("C:/pair-records");
+if (tunnelArgs.join(" ") !== "tunnel start --userspace --pair-record-path=C:/pair-records") {
+  throw new Error(`Unexpected go-ios tunnel args: ${tunnelArgs.join(" ")}`);
+}
+
+const batchLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.bat"), "utf8");
+const powershellLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.ps1"), "utf8");
+const goIosInstaller = fs.readFileSync(path.join(root, "scripts/install-go-ios.ps1"), "utf8");
+const goIosJs = fs.readFileSync(path.join(root, "src/main/go-ios.js"), "utf8");
+const mainJs = fs.readFileSync(path.join(root, "src/main/main.js"), "utf8");
+const preloadJs = fs.readFileSync(path.join(root, "src/preload/preload.js"), "utf8");
+const rendererHtml = fs.readFileSync(path.join(root, "src/renderer/index.html"), "utf8");
+const rendererJs = fs.readFileSync(path.join(root, "src/renderer/renderer.js"), "utf8");
+const obsHtml = fs.readFileSync(path.join(root, "src/renderer/obs.html"), "utf8");
+const obsJs = fs.readFileSync(path.join(root, "src/renderer/obs.js"), "utf8");
+const receiverHtml = fs.readFileSync(path.join(root, "src/webrtc/receiver.html"), "utf8");
+const receiverJs = fs.readFileSync(path.join(root, "src/webrtc/receiver.js"), "utf8");
+const iosBroadcastInfoPlist = fs.readFileSync(
+  path.join(root, "ios/ReplayMirror/BroadcastExtension/Info.plist"),
+  "utf8"
+);
+const iosProject = fs.readFileSync(path.join(root, "ios/ReplayMirror/project.yml"), "utf8");
+const iosHostApp = fs.readFileSync(path.join(root, "ios/ReplayMirror/HostApp/ContentView.swift"), "utf8");
+const iosHostAppInfoPlist = fs.readFileSync(path.join(root, "ios/ReplayMirror/HostApp/Info.plist"), "utf8");
+const iosBroadcastClient = fs.readFileSync(
+  path.join(root, "ios/ReplayMirror/BroadcastExtension/BroadcastWebRTCClient.swift"),
+  "utf8"
+);
+const iosSampleHandler = fs.readFileSync(
+  path.join(root, "ios/ReplayMirror/BroadcastExtension/SampleHandler.swift"),
+  "utf8"
+);
+
+if (!batchLauncher.includes("node \"%ELECTRON_INSTALL_JS%\"")) {
+  throw new Error("Batch launcher must call Electron install.js directly");
+}
+
+if (!powershellLauncher.includes("node $ElectronInstallScript")) {
+  throw new Error("PowerShell launcher must call Electron install.js directly");
+}
+
+if (!batchLauncher.includes("MIRRORPHONE_IOS_COMMAND")) {
+  throw new Error("Batch launcher must pass bundled go-ios path to the app");
+}
+
+if (!powershellLauncher.includes("MIRRORPHONE_IOS_COMMAND")) {
+  throw new Error("PowerShell launcher must pass bundled go-ios path to the app");
+}
+
+if (!goIosInstaller.includes("go-ios-win.zip")) {
+  throw new Error("go-ios installer must target the Windows go-ios archive");
+}
+
+if (!mainJs.includes("normalizeCommand(options.command)") || !goIosJs.includes("findBundledGoIosCommand")) {
+  throw new Error("App must auto-detect bundled go-ios before falling back to PATH");
+}
+
+if (!gitignore.includes("selfIdentity.plist")) {
+  throw new Error("Pairing identity file must be gitignored");
+}
+
+if (rendererJs.includes("Date.now()")) {
+  throw new Error("Renderer must not refresh the MJPEG image URL on every state render");
+}
+
+if (!rendererJs.includes("currentStreamUrl") || !rendererJs.includes("setStreamSource(state.streamUrl)")) {
+  throw new Error("Renderer must keep a stable MJPEG image source while streaming");
+}
+
+if (!mainJs.includes("streamReady = true") || !rendererJs.includes("state.streamReady")) {
+  throw new Error("Preview must wait for go-ios to report that the MJPEG server is ready");
+}
+
+if (!preloadJs.includes("listDevices") || !mainJs.includes("mirror:list-devices")) {
+  throw new Error("Device list IPC must be exposed to the renderer");
+}
+
+if (!rendererHtml.includes("deviceSelect") || !rendererJs.includes("selectedUdid")) {
+  throw new Error("Renderer must expose selected iPhone device controls");
+}
+
+if (!goIosJs.includes("parseUsbIpdList") || !mainJs.includes("usbipd.exe")) {
+  throw new Error("App must diagnose iPhones captured by usbipd");
+}
+
+if (!mainJs.includes("disable-frame-rate-limit") || !mainJs.includes("backgroundThrottling: false")) {
+  throw new Error("Electron rendering throttling must be disabled for smoother capture");
+}
+
+if (mainJs.includes("app.disableHardwareAcceleration()")) {
+  throw new Error("Electron must keep hardware acceleration available for WebRTC 60fps preview");
+}
+
+if (
+  !mainJs.includes("mirror:open-obs-window") ||
+  !preloadJs.includes("openObsWindow") ||
+  !rendererHtml.includes("obsButton") ||
+  !obsHtml.includes("mirrorPhone OBS Capture") ||
+  !obsJs.includes("obsStream")
+) {
+  throw new Error("OBS capture window support must be wired through main, preload, and renderer");
+}
+
+if (
+  !mainJs.includes("mirror:copy-stream-url") ||
+  !preloadJs.includes("copyStreamUrl") ||
+  !rendererHtml.includes("copyUrlButton")
+) {
+  throw new Error("Renderer must expose stream URL copy support for OBS Browser Source");
+}
+
+if (!rendererHtml.includes("previewEnabledInput") || !rendererJs.includes("previewEnabledInput")) {
+  throw new Error("Renderer must allow pausing the in-app preview while OBS captures");
+}
+
+const signalUrls = createSignalUrls(normalizeSignalPort("8787"), ["100.117.96.28", "172.27.208.1", "192.168.1.10"]);
+if (
+  signalUrls.receiverUrl !== "http://127.0.0.1:8787/receiver" ||
+  signalUrls.senderUrls[0] !== "ws://192.168.1.10:8787/ws/sender"
+) {
+  throw new Error("WebRTC signaling URLs must be stable for OBS and iPhone setup");
+}
+
+if (!rendererHtml.includes("webRtcSenderCandidates") || !rendererJs.includes("senderCandidates")) {
+  throw new Error("Renderer must show iPhone sender LAN URL candidates for connection troubleshooting");
+}
+
+if (
+  !mainJs.includes("mirror:start-webrtc") ||
+  !mainJs.includes("WebRtcSignalingServer") ||
+  !preloadJs.includes("startWebRtc") ||
+  !rendererHtml.includes("startWebRtcButton") ||
+  !rendererHtml.includes("webRtcPreview") ||
+  !rendererJs.includes("setWebRtcPreviewSource") ||
+  !mainJs.includes("senderCandidates")
+) {
+  throw new Error("WebRTC signaling controls must be wired through main, preload, and renderer");
+}
+
+if (
+  !receiverHtml.includes("remoteVideo") ||
+  !receiverJs.includes("RTCPeerConnection") ||
+  !receiverJs.includes("/ws/receiver") ||
+  !receiverJs.includes("messageQueue") ||
+  !receiverJs.includes("pendingRemoteCandidates")
+) {
+  throw new Error("WebRTC receiver page must create a browser RTCPeerConnection");
+}
+
+if (
+  !iosSampleHandler.includes("RPBroadcastSampleHandler") ||
+  !iosBroadcastClient.includes("RTCPeerConnectionFactory") ||
+  !iosBroadcastClient.includes("CMSampleBufferGetImageBuffer") ||
+  !iosBroadcastClient.includes("RTCVideoFrame") ||
+  !iosBroadcastClient.includes("URLSessionWebSocketDelegate") ||
+  !iosBroadcastClient.includes("createOfferIfNeeded") ||
+  !iosBroadcastClient.includes("pendingRemoteCandidates")
+) {
+  throw new Error("iOS ReplayKit prototype must feed CMSampleBuffer video into WebRTC");
+}
+
+if (
+  !iosBroadcastInfoPlist.includes("com.apple.broadcast-services-upload") ||
+  !iosBroadcastInfoPlist.includes("NSExtensionAttributes") ||
+  !iosBroadcastInfoPlist.includes("RPBroadcastProcessModeSampleBuffer")
+) {
+  throw new Error("ReplayMirrorBroadcast must declare RPBroadcastProcessModeSampleBuffer to appear in iOS Broadcast");
+}
+
+if (!iosHostApp.includes("picker.preferredExtension = nil") || !iosHostApp.includes("Open Broadcast List")) {
+  throw new Error("Host app must open the unfiltered iOS broadcast picker");
+}
+
+if (!iosHostApp.includes("Test Receiver") || !iosHostApp.includes("/health")) {
+  throw new Error("Host app must let the user test the Windows WebRTC receiver URL");
+}
+
+for (const [name, plist] of [
+  ["ReplayMirror", iosHostAppInfoPlist],
+  ["ReplayMirrorBroadcast", iosBroadcastInfoPlist],
+]) {
+  if (
+    !plist.includes("NSAppTransportSecurity") ||
+    !plist.includes("NSAllowsArbitraryLoads") ||
+    !plist.includes("NSAllowsLocalNetworking") ||
+    !plist.includes("NSLocalNetworkUsageDescription")
+  ) {
+    throw new Error(`${name} must allow local ws/http signaling for ReplayKit WebRTC`);
+  }
+}
+
+if (
+  !iosProject.includes("Embed WebRTC framework") ||
+  !iosProject.includes("LD_RUNPATH_SEARCH_PATHS") ||
+  !iosProject.includes("WebRTC.xcframework/ios-arm64/WebRTC.framework") ||
+  !iosProject.includes("FRAMEWORKS_FOLDER_PATH")
+) {
+  throw new Error("ReplayMirrorBroadcast must embed WebRTC.framework into the appex bundle");
+}
+
+console.log("mirrorPhone smoke check passed");

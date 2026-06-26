@@ -1,0 +1,10 @@
+node_modules/
+vendor/go-ios/
+selfIdentity.plist
+dist/
+coverage/
+.env
+*.log
+npm-debug.log*
+Thumbs.db
+.DS_Store
