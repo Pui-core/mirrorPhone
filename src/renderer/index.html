@@ -10,7 +10,7 @@
     <main class="app-shell">
       <section class="topbar">
         <div>
-          <p class="eyebrow">USB iPhone Mirroring MVP</p>
+          <p class="eyebrow">LAN ReplayKit Receiver</p>
           <h1>mirrorPhone</h1>
         </div>
         <div class="status-pill" id="statusPill">
@@ -20,62 +20,13 @@
       </section>
 
       <section class="workspace">
-        <aside class="controls" aria-label="Mirror controls">
-          <div class="field-group">
-            <label for="commandInput">go-ios command</label>
-            <input id="commandInput" spellcheck="false" value="ios" />
-          </div>
+        <aside class="controls" aria-label="LAN mirror controls">
+          <div class="section-title no-divider">LAN Receiver</div>
 
-          <div class="field-group">
-            <label for="deviceSelect">iPhone device</label>
-            <div class="device-row">
-              <select id="deviceSelect">
-                <option value="">Auto detect first device</option>
-              </select>
-              <button id="refreshDevicesButton" class="secondary" type="button" title="Refresh connected devices">
-                Refresh
-              </button>
-            </div>
-          </div>
-
-          <div class="field-row">
-            <div class="field-group">
-              <label for="portInput">Stream port</label>
-              <input id="portInput" type="number" min="1024" max="65535" value="3344" />
-            </div>
-          </div>
-
-          <div class="button-grid">
-            <button id="checkButton" class="secondary" type="button" title="Check go-ios and connected devices">
-              Check
-            </button>
-            <button id="startButton" class="primary" type="button" title="Start USB mirror stream">
-              Start
-            </button>
-            <button id="stopButton" class="danger" type="button" title="Stop USB mirror stream">
-              Stop
-            </button>
-            <button id="openButton" class="secondary" type="button" title="Open MJPEG stream in the default browser">
-              Open
-            </button>
-            <button id="copyUrlButton" class="secondary" type="button" title="Copy MJPEG URL for OBS Browser Source">
-              Copy URL
-            </button>
-            <button id="obsButton" class="secondary" type="button" title="Open a clean window for OBS Window Capture">
-              OBS
-            </button>
-          </div>
-
-          <label class="toggle-row" for="autoTunnelInput">
-            <input id="autoTunnelInput" type="checkbox" checked />
-            <span>Auto tunnel for iOS 17+</span>
-          </label>
           <label class="toggle-row" for="previewEnabledInput">
             <input id="previewEnabledInput" type="checkbox" checked />
             <span>In-app preview</span>
           </label>
-
-          <div class="section-title">ReplayKit WebRTC</div>
 
           <div class="field-group">
             <label for="webRtcPortInput">Signal port</label>
@@ -83,14 +34,14 @@
           </div>
 
           <div class="button-grid">
-            <button id="startWebRtcButton" class="primary" type="button" title="Start WebRTC signaling receiver">
-              Start RTC
+            <button id="startWebRtcButton" class="primary" type="button" title="Start LAN receiver">
+              Start
             </button>
-            <button id="stopWebRtcButton" class="danger" type="button" title="Stop WebRTC signaling receiver">
-              Stop RTC
+            <button id="stopWebRtcButton" class="danger" type="button" title="Stop LAN receiver">
+              Stop
             </button>
             <button id="openWebRtcButton" class="secondary" type="button" title="Open WebRTC capture window">
-              RTC View
+              Stats
             </button>
             <button id="copyWebRtcReceiverButton" class="secondary" type="button" title="Copy OBS Browser Source URL">
               Copy OBS
@@ -99,9 +50,9 @@
               id="copyWebRtcSenderButton"
               class="secondary span-2"
               type="button"
-              title="Copy iPhone ReplayKit sender URL"
+              title="Copy manual iPhone ReplayKit sender URL"
             >
-              Copy iPhone
+              Copy Manual iPhone URL
             </button>
           </div>
 
@@ -111,12 +62,12 @@
               <strong id="webRtcReceiverUrl">http://127.0.0.1:8787/receiver</strong>
             </div>
             <div class="metric">
-              <span>iPhone Sender</span>
+              <span>Manual iPhone URL</span>
               <strong id="webRtcSenderUrl">ws://LAN-IP:8787/ws/sender</strong>
             </div>
             <div class="metric">
-              <span>iPhone Candidates</span>
-              <strong id="webRtcSenderCandidates">Start RTC to list LAN URLs</strong>
+              <span>LAN Candidates</span>
+              <strong id="webRtcSenderCandidates">Start to list LAN URLs</strong>
             </div>
             <div class="metric">
               <span>RTC Peers</span>
@@ -124,28 +75,29 @@
             </div>
           </div>
 
-          <div class="info-panel">
-            <div class="metric">
-              <span>Stream URL</span>
-              <strong id="streamUrl">http://127.0.0.1:3344/</strong>
-            </div>
-            <div class="metric">
-              <span>Device</span>
-              <strong id="selectedDevice">Auto</strong>
-            </div>
-            <div class="metric">
-              <span>Tunnel</span>
-              <strong id="tunnelStatus">Stopped</strong>
-            </div>
-            <div class="metric">
-              <span>Started</span>
-              <strong id="startedAt">-</strong>
-            </div>
+          <div class="notice">
+            <strong>LAN setup</strong>
+            <p>Start this receiver, allow the Windows firewall prompt, then open ReplayMirror on the iPhone. The iOS app searches the LAN and saves the receiver automatically.</p>
           </div>
 
-          <div class="notice">
-            <strong>Requirements</strong>
-            <p>Install Apple Devices or iTunes, trust this PC on the iPhone, and put go-ios as <code>ios</code> on PATH.</p>
+          <div class="legacy-controls" hidden aria-hidden="true">
+            <input id="commandInput" spellcheck="false" value="ios" />
+            <select id="deviceSelect">
+              <option value="">Auto detect first device</option>
+            </select>
+            <button id="refreshDevicesButton" type="button"></button>
+            <input id="portInput" type="number" min="1024" max="65535" value="3344" />
+            <button id="checkButton" type="button"></button>
+            <button id="startButton" type="button"></button>
+            <button id="stopButton" type="button"></button>
+            <button id="openButton" type="button"></button>
+            <button id="copyUrlButton" type="button"></button>
+            <button id="obsButton" type="button"></button>
+            <input id="autoTunnelInput" type="checkbox" checked />
+            <strong id="streamUrl">http://127.0.0.1:3344/</strong>
+            <strong id="selectedDevice">Auto</strong>
+            <strong id="tunnelStatus">Stopped</strong>
+            <strong id="startedAt">-</strong>
           </div>
         </aside>
 
@@ -153,8 +105,8 @@
           <div class="phone-frame">
             <div class="phone-screen" id="phoneScreen">
               <div class="empty-state" id="emptyState">
-                <span class="empty-icon">USB</span>
-                <p id="emptyMessage">Connect an iPhone, trust this PC, then start the stream.</p>
+                <span class="empty-icon">LAN</span>
+                <p id="emptyMessage">Start the LAN receiver, then open ReplayMirror on the iPhone.</p>
               </div>
               <img id="streamImage" alt="iPhone screen stream" />
               <iframe id="webRtcPreview" title="ReplayKit WebRTC preview" allow="autoplay; fullscreen"></iframe>

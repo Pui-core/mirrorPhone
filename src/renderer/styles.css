@@ -223,6 +223,11 @@ select:focus {
   text-transform: uppercase;
 }
 
+.section-title.no-divider {
+  border-top: 0;
+  padding-top: 0;
+}
+
 .toggle-row {
   display: flex;
   align-items: center;

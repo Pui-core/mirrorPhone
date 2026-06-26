@@ -1,22 +1,30 @@
 # ReplayMirror iOS Prototype
 
-This is the iPhone-side prototype for the ReplayKit + WebRTC path.
+This is the iPhone-side prototype for the ReplayKit + WebRTC LAN mirroring
+path.
 
-The goal is to stop using `go-ios screenshot --stream` as a JPEG screenshot
-loop. ReplayKit provides screen `CMSampleBuffer` frames, and WebRTC sends them
-as a real video track to the Windows receiver.
+ReplayKit provides screen `CMSampleBuffer` frames. The Broadcast Upload
+Extension sends them as a WebRTC video track to the Windows mirrorPhone
+receiver.
 
 ## Windows Receiver
 
 1. Start mirrorPhone on Windows.
-2. In `ReplayKit WebRTC`, click `Start RTC`.
-3. Use `Copy OBS` for OBS Browser Source:
+2. In `LAN Receiver`, click `Start`.
+3. Use `Copy OBS` for OBS Browser Source when needed:
 
 ```text
 http://127.0.0.1:8787/receiver
 ```
 
-4. Use `Copy iPhone` for the iPhone app/extension setting:
+The iOS host app normally discovers the sender URL automatically by scanning
+the current LAN for:
+
+```text
+http://<windows-lan-ip>:8787/health
+```
+
+When it finds the receiver, it saves:
 
 ```text
 ws://<windows-lan-ip>:8787/ws/sender
@@ -32,8 +40,6 @@ Required package:
 ```text
 https://github.com/stasel/WebRTC.git
 ```
-
-Add the WebRTC product to the Broadcast Upload Extension target.
 
 Required targets:
 
@@ -57,12 +63,14 @@ Shared/               -> both targets
 ## Run
 
 1. Build and install the host app to the iPhone.
-2. Open the app and paste the `ws://.../ws/sender` URL shown by mirrorPhone.
-3. Tap `Test Receiver` and confirm the Windows receiver is reachable.
+2. Start the LAN receiver in mirrorPhone on Windows.
+3. Open ReplayMirror. It searches the LAN and saves the receiver URL.
 4. Tap `Open Broadcast List`.
 5. Select `ReplayMirrorBroadcast` from the iOS broadcast picker.
-6. Open `http://127.0.0.1:8787/receiver` in OBS Browser Source or click
-   `RTC View` in mirrorPhone.
+6. Use the main mirrorPhone preview or OBS Browser Source to view the stream.
+
+If discovery fails, use `Copy Manual iPhone URL` in mirrorPhone, paste it into
+the Manual fallback field, and tap `Save Manual URL`.
 
 ## Notes
 
@@ -80,8 +88,6 @@ Shared/               -> both targets
   prototype is intended for trusted LAN testing only.
 - The WebRTC signaling server is LAN-only and has no authentication. Use it on
   a trusted local network.
-- USB-only transport is not implemented in this prototype. First validate the
-  video path over LAN, then test USB tethering or usbmux transport separately.
 
 ## References
 

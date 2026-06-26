@@ -1,38 +1,28 @@
 # mirrorPhone
 
-Windows desktop MVP for mirroring an iPhone screen over USB.
+Windows LAN receiver for iPhone screen mirroring through ReplayKit + WebRTC.
 
-This MVP has two paths:
-
-- USB/MJPEG compatibility mode using `go-ios screenshot --stream`.
-- Experimental ReplayKit/WebRTC mode for higher frame rate screen video.
+The Windows app starts a local WebRTC signaling/receiver service. The iOS
+ReplayMirror app finds the receiver on the same LAN, saves the sender URL, and
+the Broadcast Upload Extension sends ReplayKit frames as a video track.
 
 ## What Works
 
-- Start and stop a local `go-ios` screenshot stream.
-- Start a `go-ios tunnel start --userspace` process before streaming for iOS
-  17+ devices.
-- List connected iPhones and target the selected device by UDID.
-- Render the stream from `http://127.0.0.1:<port>/`.
-- Copy the local MJPEG URL for OBS Browser Source.
-- Open a clean black OBS capture window without app controls or diagnostics.
-- Start a local WebRTC signaling server for a ReplayKit sender.
-- Serve a clean WebRTC receiver page for OBS Browser Source.
-- Check whether the `ios` command can list devices.
-- Show process output and errors in the app.
+- Start and stop the LAN WebRTC receiver from Electron.
+- Show the iPhone feed in the main mirrorPhone preview automatically.
+- Serve a clean receiver page for OBS Browser Source.
+- Copy the OBS receiver URL.
+- Show LAN sender URL candidates and peer counts for troubleshooting.
+- iOS ReplayMirror auto-detects `http://<windows-lan-ip>:8787/health` and saves
+  `ws://<windows-lan-ip>:8787/ws/sender`.
 
 ## Requirements
 
 - Windows 10 or 11.
-- Apple Devices app or iTunes installed so Apple Mobile Device Support is present.
-- A USB-connected iPhone that has trusted the PC.
 - Node.js LTS.
-
-The Windows launchers automatically download `go-ios` into
-`vendor\go-ios\ios.exe` and pass that absolute path to the app. If you launch
-with `npm start` directly instead, the app also checks `vendor\go-ios\ios.exe`
-before falling back to `ios` on PATH. You can still paste a different full path
-into the app's command field.
+- iPhone and Windows PC on the same trusted LAN/Wi-Fi.
+- ReplayMirror installed on the iPhone.
+- Windows Firewall must allow mirrorPhone/Electron on private networks.
 
 ## Run
 
@@ -50,55 +40,37 @@ If `node_modules` was created from WSL, it may contain a Linux Electron binary.
 The launchers handle this by deleting `node_modules\electron\dist` and running
 Electron's installer for `win32` before starting the app.
 
-The launchers also install `vendor\go-ios\ios.exe` when it is missing.
+## Mirror Flow
 
-Use Refresh in the iPhone device field to list connected devices. Pick the
-device to mirror, then Start. The app passes the selected UDID to both
-`go-ios tunnel start` and `go-ios screenshot --stream`.
+1. Start mirrorPhone on Windows.
+2. Click `Start` in the LAN Receiver panel.
+3. Open ReplayMirror on the iPhone. It searches the LAN and saves the receiver
+   URL automatically.
+4. Tap `Open Broadcast List`.
+5. Select `ReplayMirrorBroadcast`.
+6. The mirrorPhone preview should show the iPhone feed.
 
-For OBS, click OBS after the stream status becomes Streaming, then add a Window
-Capture source for the `mirrorPhone OBS Capture` window. You can also click
-Copy URL and use the copied `http://127.0.0.1:<port>/` URL as an OBS Browser
-Source. For the best frame rate, turn off In-app preview when OBS is the only
-viewer you need.
-
-## ReplayKit WebRTC Mode
-
-The MJPEG path is limited by screenshot capture. For higher FPS, use the
-ReplayKit/WebRTC experiment:
-
-1. In mirrorPhone, click `Start RTC`.
-2. The main mirrorPhone preview connects to the WebRTC receiver automatically.
-3. Click `Copy OBS` and add that URL as an OBS Browser Source when OBS capture
-   is needed.
-4. Click `Copy iPhone` and paste that `ws://.../ws/sender` URL into the iOS
-   ReplayMirror app.
-5. Open `ReplayMirror`, tap `Open Broadcast List`, and start
-   `ReplayMirrorBroadcast` on the iPhone.
-
-The receiver URL is usually:
+For OBS, click `Copy OBS` and add the copied URL as a Browser Source:
 
 ```text
 http://127.0.0.1:8787/receiver
 ```
 
-`RTC View` opens the same receiver with `?stats=1`, so you can check measured
+`Stats` opens the same receiver with `?stats=1`, so you can check measured
 render/decode FPS without putting the overlay in OBS.
 
-The iPhone sender URL uses the Windows LAN IP:
+## iOS App
 
-```text
-ws://<windows-lan-ip>:8787/ws/sender
-```
+iOS prototype sources live in `ios/ReplayMirror`. The app contains:
 
-If the iPhone cannot connect, the copied URL is probably using a VPN or virtual
-adapter address. `Start RTC` logs all iPhone URL candidates and marks virtual
-adapters. On the iPhone, open `http://<windows-lan-ip>:8787/health` in Safari;
-if it does not load, use another candidate such as the Wi-Fi/Ethernet
-`192.168.x.x` address or allow the Windows firewall prompt for mirrorPhone.
+- `ReplayMirror`: Host app with LAN receiver discovery.
+- `ReplayMirrorBroadcast`: Broadcast Upload Extension.
+- Shared App Group settings for the sender URL.
 
-iOS prototype sources live in `ios/ReplayMirror`. They require an Xcode iOS app
-target plus a Broadcast Upload Extension target with a WebRTC package.
+The iOS app scans the current IPv4 /24 LAN for `/health` on port `8787`. It
+prioritizes common gateway/host addresses and nearby addresses, then scans the
+rest in small batches. If auto-detection fails, use `Copy Manual iPhone URL` in
+mirrorPhone and paste it into the iOS app's manual fallback field.
 
 ## Validate
 
@@ -107,57 +79,31 @@ npm test
 npm run check
 ```
 
-## Current MVP Limits
+## Current Limits
 
-- One active mirror stream at a time.
+- One active WebRTC sender is expected.
 - No iPhone control input.
 - No audio capture.
-- MJPEG stream quality and frame rate still depend on `go-ios screenshot --stream`;
-  go-ios 1.2.0 does not expose an FPS option for that command.
-- ReplayKit/WebRTC requests 720x1280 at 60 fps with a higher video bitrate, but
+- ReplayKit/WebRTC requests 720x1280 at 60 fps with higher video bitrate, but
   the actual result still depends on ReplayKit, the iPhone encoder, LAN quality,
   Chromium/WebRTC decode, and OBS Browser Source settings.
-- ReplayKit/WebRTC mode is an experimental prototype and needs the iOS
-  ReplayMirror app/extension installed before it can send frames.
+- The LAN signaling server has no authentication. Use it only on a trusted
+  local network.
 
 ## Troubleshooting
 
-- If the app cannot find `ios`, start from `start-mirrorPhone.bat` so it can
-  install and pass `vendor\go-ios\ios.exe` automatically.
-- If a connected iPhone appears as `USBIP Shared Device` or Diagnostics reports
-  an Apple USB device controlled by `usbipd`, Windows `go-ios` cannot use it.
-  Open an elevated terminal and run `usbipd unbind --busid <BUSID>`, then
-  reconnect the iPhone, unlock it, tap Trust, and press Refresh again.
-- If an iOS 17+ device reports `needs an active tunnel`, leave Auto tunnel
-  enabled and start again. The app starts a userspace tunnel first, then starts
-  the MJPEG stream.
-- If go-ios starts MJPEG on a different port than requested, the app reads the
-  actual `starting server` log and switches the preview URL automatically.
-- If the diagnostics log rapidly repeats `starting mjpeg stream for new client`
-  and `client disconnected`, restart the app with the latest build. The preview
-  keeps one stable MJPEG image connection and only reconnects when go-ios reports
-  a different stream URL.
-- If OBS lowers the frame rate, avoid using both the app preview and an OBS
-  Browser Source at the same time. Turn off In-app preview or capture the app
-  window directly so go-ios has fewer MJPEG clients to serve.
-- If ReplayKit/WebRTC cannot connect, make sure `Copy iPhone` uses the normal
-  Windows LAN address, not Tailscale, WSL, Hyper-V, VirtualBox, Bluetooth, or
-  `169.254.x.x`. In the iOS ReplayMirror app, tap `Test Receiver` after saving
-  the `ws://.../ws/sender` URL. It checks `http://<that-ip>:8787/health` and
-  triggers the iOS local network permission before you start the broadcast.
-- If WebRTC still stays blank, open `RTC View` before or after starting the
-  iPhone broadcast, or check that `RTC Peers` shows at least `1 receiver`.
-  The main preview connects as a receiver automatically after `Start RTC`.
-  The signaling server replays the latest sender offer to late receivers, so the
-  order no longer has to be exact.
+- If ReplayMirror does not find the receiver, confirm mirrorPhone is running
+  and Windows Firewall allowed private network access.
+- From iPhone Safari, open `http://<windows-lan-ip>:8787/health`. If it does
+  not load, the iPhone is on another network, VPN is interfering, or the router
+  blocks client-to-client traffic.
+- If Safari can open `/health` but ReplayMirror cannot, check iOS Settings for
+  ReplayMirror local network permission or reinstall ReplayMirror to trigger the
+  permission prompt again.
+- If the preview stays blank, confirm `RTC Peers` shows at least
+  `1 sender / 1 receiver`. The main preview connects as a receiver
+  automatically after `Start`.
 - If `ReplayMirrorBroadcast` does not appear in the iPhone Broadcast list,
-  reinstall the latest ReplayMirror build. The Broadcast Upload Extension must
-  declare `RPBroadcastProcessModeSampleBuffer` in its appex Info.plist and must
-  include its `WebRTC.framework` dependency inside the appex bundle before iOS
-  can reliably list it as a broadcast target. If over-installing does not
-  refresh the Broadcast list, uninstall ReplayMirror once and install it again,
-  then save the `ws://.../ws/sender` URL again.
-- If the device does not appear, open Apple Devices or iTunes once, connect the
-  iPhone by USB, unlock it, and tap Trust.
-- If the stream starts but the preview is blank, open the stream URL in a
-  browser and check the diagnostics panel for `go-ios` output.
+  reinstall the latest ReplayMirror build. The extension must declare
+  `RPBroadcastProcessModeSampleBuffer` and include its `WebRTC.framework`
+  dependency inside the appex bundle.

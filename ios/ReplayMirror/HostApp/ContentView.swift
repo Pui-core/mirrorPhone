@@ -5,44 +5,53 @@ import UIKit
 
 struct ContentView: View {
     @State private var senderURL = MirrorSettings.loadSenderURLString()
-    @State private var receiverStatus = "Not checked"
-    @State private var checkingReceiver = false
+    @State private var discoveryStatus = "Start mirrorPhone on Windows, then search this LAN."
+    @State private var isDiscovering = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Windows receiver") {
+                Section("LAN receiver") {
+                    Button(isDiscovering ? "Searching LAN..." : "Find Receiver on LAN") {
+                        Task {
+                            await discoverReceiver()
+                        }
+                    }
+                    .disabled(isDiscovering)
+
+                    Text(discoveryStatus)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+
+                    LabeledContent("Saved sender", value: senderURL)
+                        .font(.footnote)
+                }
+
+                Section("Manual fallback") {
                     TextField("ws://<pc-ip>:8787/ws/sender", text: $senderURL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
 
-                    Button("Save URL") {
+                    Button("Save Manual URL") {
                         MirrorSettings.saveSenderURL(senderURL)
+                        discoveryStatus = "Manual sender URL saved."
                     }
-
-                    Button(checkingReceiver ? "Testing Receiver..." : "Test Receiver") {
-                        Task {
-                            await testReceiver()
-                        }
-                    }
-                    .disabled(checkingReceiver)
-
-                    Text(receiverStatus)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
                 }
 
                 Section("Broadcast") {
                     BroadcastPickerView()
                         .frame(height: 48)
 
-                    Text("Start the receiver in mirrorPhone first, then start this broadcast.")
+                    Text("Start the receiver in mirrorPhone first. This app saves the LAN receiver URL before broadcast.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("ReplayMirror")
+        }
+        .task {
+            await discoverReceiver()
         }
         .onDisappear {
             MirrorSettings.saveSenderURL(senderURL)
@@ -50,53 +59,31 @@ struct ContentView: View {
     }
 
     @MainActor
-    private func testReceiver() async {
-        MirrorSettings.saveSenderURL(senderURL)
-
-        guard let healthURL = Self.healthURL(from: senderURL) else {
-            receiverStatus = "Invalid sender URL."
+    private func discoverReceiver() async {
+        guard !isDiscovering else {
             return
         }
 
-        checkingReceiver = true
+        isDiscovering = true
+        discoveryStatus = "Searching for mirrorPhone on this LAN..."
         defer {
-            checkingReceiver = false
+            isDiscovering = false
         }
 
-        do {
-            var request = URLRequest(url: healthURL)
-            request.timeoutInterval = 4
-            let (_, response) = try await URLSession.shared.data(for: request)
-
-            if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
-                receiverStatus = "Receiver reachable."
-            } else {
-                receiverStatus = "Receiver responded, but not OK."
-            }
-        } catch {
-            receiverStatus = "Receiver unreachable: \(error.localizedDescription)"
-        }
-    }
-
-    private static func healthURL(from senderURL: String) -> URL? {
-        let trimmedURL = senderURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard var components = URLComponents(string: trimmedURL) else {
-            return nil
+        if let receiver = await LanReceiverDiscovery.discover() {
+            senderURL = receiver.senderURL.absoluteString
+            MirrorSettings.saveSenderURL(senderURL)
+            discoveryStatus = "Receiver found: \(receiver.host)"
+            return
         }
 
-        switch components.scheme?.lowercased() {
-        case "ws":
-            components.scheme = "http"
-        case "wss":
-            components.scheme = "https"
-        default:
-            return nil
+        if await LanReceiverDiscovery.checkSenderURL(senderURL) {
+            MirrorSettings.saveSenderURL(senderURL)
+            discoveryStatus = "Saved receiver is reachable."
+            return
         }
 
-        components.path = "/health"
-        components.query = nil
-        components.fragment = nil
-        return components.url
+        discoveryStatus = "No receiver found. Check Windows firewall and that both devices are on the same Wi-Fi/LAN."
     }
 }
 

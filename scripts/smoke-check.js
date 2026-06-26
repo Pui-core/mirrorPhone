@@ -21,6 +21,7 @@ const requiredFiles = [
   "ios/ReplayMirror/README.md",
   "ios/ReplayMirror/project.yml",
   "ios/ReplayMirror/HostApp/ContentView.swift",
+  "ios/ReplayMirror/HostApp/LanReceiverDiscovery.swift",
   "ios/ReplayMirror/BroadcastExtension/Info.plist",
   "ios/ReplayMirror/BroadcastExtension/BroadcastWebRTCClient.swift",
   "ios/ReplayMirror/BroadcastExtension/SampleHandler.swift",
@@ -57,7 +58,6 @@ if (tunnelArgs.join(" ") !== "tunnel start --userspace --pair-record-path=C:/pai
 
 const batchLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.bat"), "utf8");
 const powershellLauncher = fs.readFileSync(path.join(root, "start-mirrorPhone.ps1"), "utf8");
-const goIosInstaller = fs.readFileSync(path.join(root, "scripts/install-go-ios.ps1"), "utf8");
 const goIosJs = fs.readFileSync(path.join(root, "src/main/go-ios.js"), "utf8");
 const mainJs = fs.readFileSync(path.join(root, "src/main/main.js"), "utf8");
 const preloadJs = fs.readFileSync(path.join(root, "src/preload/preload.js"), "utf8");
@@ -73,6 +73,10 @@ const iosBroadcastInfoPlist = fs.readFileSync(
 );
 const iosProject = fs.readFileSync(path.join(root, "ios/ReplayMirror/project.yml"), "utf8");
 const iosHostApp = fs.readFileSync(path.join(root, "ios/ReplayMirror/HostApp/ContentView.swift"), "utf8");
+const iosLanDiscovery = fs.readFileSync(
+  path.join(root, "ios/ReplayMirror/HostApp/LanReceiverDiscovery.swift"),
+  "utf8"
+);
 const iosHostAppInfoPlist = fs.readFileSync(path.join(root, "ios/ReplayMirror/HostApp/Info.plist"), "utf8");
 const iosBroadcastClient = fs.readFileSync(
   path.join(root, "ios/ReplayMirror/BroadcastExtension/BroadcastWebRTCClient.swift"),
@@ -91,16 +95,13 @@ if (!powershellLauncher.includes("node $ElectronInstallScript")) {
   throw new Error("PowerShell launcher must call Electron install.js directly");
 }
 
-if (!batchLauncher.includes("MIRRORPHONE_IOS_COMMAND")) {
-  throw new Error("Batch launcher must pass bundled go-ios path to the app");
-}
-
-if (!powershellLauncher.includes("MIRRORPHONE_IOS_COMMAND")) {
-  throw new Error("PowerShell launcher must pass bundled go-ios path to the app");
-}
-
-if (!goIosInstaller.includes("go-ios-win.zip")) {
-  throw new Error("go-ios installer must target the Windows go-ios archive");
+if (
+  batchLauncher.includes("install-go-ios") ||
+  batchLauncher.includes("MIRRORPHONE_IOS_COMMAND") ||
+  powershellLauncher.includes("install-go-ios") ||
+  powershellLauncher.includes("MIRRORPHONE_IOS_COMMAND")
+) {
+  throw new Error("LAN-only launchers must not install or require go-ios");
 }
 
 if (!mainJs.includes("normalizeCommand(options.command)") || !goIosJs.includes("findBundledGoIosCommand")) {
@@ -165,6 +166,19 @@ if (!rendererHtml.includes("previewEnabledInput") || !rendererJs.includes("previ
   throw new Error("Renderer must allow pausing the in-app preview while OBS captures");
 }
 
+if (
+  !rendererHtml.includes("LAN Receiver") ||
+  !rendererHtml.includes("LAN setup") ||
+  rendererHtml.includes("USB iPhone Mirroring MVP") ||
+  rendererHtml.includes("go-ios command")
+) {
+  throw new Error("Renderer should present the LAN/WebRTC flow instead of the old USB controls");
+}
+
+if (rendererJs.includes("refreshDevices({ silent: true })")) {
+  throw new Error("LAN-only UI should not probe USB devices on startup");
+}
+
 const signalUrls = createSignalUrls(normalizeSignalPort("8787"), ["100.117.96.28", "172.27.208.1", "192.168.1.10"]);
 if (
   signalUrls.receiverUrl !== "http://127.0.0.1:8787/receiver" ||
@@ -223,8 +237,15 @@ if (!iosHostApp.includes("picker.preferredExtension = nil") || !iosHostApp.inclu
   throw new Error("Host app must open the unfiltered iOS broadcast picker");
 }
 
-if (!iosHostApp.includes("Test Receiver") || !iosHostApp.includes("/health")) {
-  throw new Error("Host app must let the user test the Windows WebRTC receiver URL");
+if (
+  !iosHostApp.includes("Find Receiver on LAN") ||
+  !iosHostApp.includes("LanReceiverDiscovery.discover") ||
+  !iosHostApp.includes("Save Manual URL") ||
+  !iosLanDiscovery.includes("getifaddrs") ||
+  !iosLanDiscovery.includes("/health") ||
+  !iosLanDiscovery.includes("ws://\\(host):\\(LanReceiverDiscovery.port)/ws/sender")
+) {
+  throw new Error("Host app must auto-detect LAN receiver candidates and keep a manual fallback");
 }
 
 for (const [name, plist] of [

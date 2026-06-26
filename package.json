@@ -1,7 +1,7 @@
 {
   "name": "mirrorphone",
   "version": "0.1.0",
-  "description": "Windows iPhone mirroring MVP using go-ios MJPEG and ReplayKit WebRTC experiments",
+  "description": "Windows LAN receiver for iPhone ReplayKit WebRTC mirroring",
   "private": true,
   "main": "src/main/main.js",
   "scripts": {
@@ -11,10 +11,10 @@
   },
   "keywords": [
     "iphone",
-    "usb",
     "mirroring",
     "electron",
-    "go-ios"
+    "replaykit",
+    "webrtc"
   ],
   "author": "Pui-core",
   "license": "UNLICENSED",

@@ -151,7 +151,7 @@ function renderState(state) {
         .slice(0, 4)
         .map((candidate) => `${candidate.warning ? "check " : "use "}${candidate.url}`)
         .join("\n")
-    : "Start RTC to list LAN URLs";
+    : "Start to list LAN URLs";
   const webRtcClientText = webRtcRunning
     ? `${webRtc.clients?.senders || 0} sender / ${webRtc.clients?.receivers || 0} receiver`
     : "Stopped";
@@ -174,7 +174,7 @@ function renderState(state) {
       : "Stopped";
   startedAt.textContent = formatDate(state.startedAt);
 
-  statusPill.dataset.running = String(Boolean(state.running));
+  statusPill.dataset.running = String(Boolean(state.running || webRtcRunning));
   statusPill.dataset.error = String(Boolean(state.error));
   statusText.textContent = state.error
     ? "Error"
@@ -183,7 +183,7 @@ function renderState(state) {
         ? "Streaming"
         : "Starting"
       : webRtcRunning
-        ? "RTC"
+        ? "LAN Ready"
       : "Idle";
 
   stopButton.disabled = !state.running;
@@ -220,7 +220,7 @@ function renderState(state) {
         ? "In-app preview is paused."
         : webRtcRunning
           ? "Waiting for ReplayKit broadcast from iPhone."
-        : "Connect an iPhone, trust this PC, then start the stream.";
+        : "Start the LAN receiver, then open ReplayMirror on the iPhone.";
   }
 
   if (state.error && state.error !== lastError) {
@@ -331,13 +331,13 @@ previewEnabledInput.addEventListener("change", () => {
 });
 
 startWebRtcButton.addEventListener("click", async () => {
-  appendLocalLog("Starting WebRTC receiver.");
+  appendLocalLog("Starting LAN receiver.");
   renderState(await window.mirrorPhone.startWebRtc({ port: webRtcPortInput.value }));
-  appendLocalLog("In-app WebRTC preview is active. RTC Peers should show at least 1 receiver.");
+  appendLocalLog("In-app preview is active. ReplayMirror on iPhone will auto-detect this receiver on the LAN.");
 });
 
 stopWebRtcButton.addEventListener("click", async () => {
-  appendLocalLog("Stopping WebRTC receiver.");
+  appendLocalLog("Stopping LAN receiver.");
   renderState(await window.mirrorPhone.stopWebRtc());
 });
 
@@ -353,8 +353,8 @@ copyWebRtcReceiverButton.addEventListener("click", async () => {
 
 copyWebRtcSenderButton.addEventListener("click", async () => {
   const result = await window.mirrorPhone.copyWebRtcSenderUrl();
-  appendLocalLog(`Copied iPhone sender URL: ${result.url}`);
-  appendLocalLog("If this URL does not connect from iPhone Safari, try the next LAN candidate or allow the Windows firewall prompt.");
+  appendLocalLog(`Copied manual iPhone URL: ${result.url}`);
+  appendLocalLog("ReplayMirror normally finds this automatically. Use the copied URL only as a fallback.");
 });
 
 clearLogButton.addEventListener("click", () => {
@@ -365,5 +365,4 @@ clearLogButton.addEventListener("click", () => {
 window.mirrorPhone.onState(renderState);
 window.mirrorPhone.getState().then((state) => {
   renderState(state);
-  refreshDevices({ silent: true });
 });
