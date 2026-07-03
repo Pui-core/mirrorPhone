@@ -17,6 +17,12 @@ const stopWebRtcButton = document.getElementById("stopWebRtcButton");
 const openWebRtcButton = document.getElementById("openWebRtcButton");
 const copyWebRtcReceiverButton = document.getElementById("copyWebRtcReceiverButton");
 const copyWebRtcSenderButton = document.getElementById("copyWebRtcSenderButton");
+const startAirPlayButton = document.getElementById("startAirPlayButton");
+const stopAirPlayButton = document.getElementById("stopAirPlayButton");
+const setupAirPlayButton = document.getElementById("setupAirPlayButton");
+const airPlayStatus = document.getElementById("airPlayStatus");
+const airPlayEngine = document.getElementById("airPlayEngine");
+const airPlayBonjour = document.getElementById("airPlayBonjour");
 const clearLogButton = document.getElementById("clearLogButton");
 const statusPill = document.getElementById("statusPill");
 const statusText = document.getElementById("statusText");
@@ -142,11 +148,66 @@ function clearWebRtcPreviewSource() {
   webRtcPreview.removeAttribute("src");
 }
 
+function describeAirPlayStatus(airPlay) {
+  if (!airPlay.running) {
+    return airPlay.installing ? "Installing engine..." : "Stopped";
+  }
+
+  if (airPlay.status === "mirroring") {
+    return "Mirroring iPhone screen";
+  }
+
+  if (airPlay.status === "connecting") {
+    return "iPhone connecting...";
+  }
+
+  if (airPlay.status === "error") {
+    return "Error";
+  }
+
+  return "Waiting for Screen Mirroring";
+}
+
+function renderAirPlay(state) {
+  const airPlay = state.airPlay || {};
+  const bonjour = airPlay.bonjour;
+
+  airPlayStatus.textContent = airPlay.error || describeAirPlayStatus(airPlay);
+  airPlayEngine.textContent = airPlay.installing
+    ? "Downloading..."
+    : airPlay.installed
+      ? "Installed"
+      : "Not installed";
+  airPlayBonjour.textContent = !bonjour
+    ? "Unknown"
+    : bonjour.bundled
+      ? "Bundled with engine"
+    : bonjour.skipped
+      ? "Not needed"
+    : bonjour.running
+      ? "Running"
+    : bonjour.installed
+      ? "Installed (stopped)"
+      : "Missing - install Bonjour";
+
+  startAirPlayButton.disabled = Boolean(airPlay.running || airPlay.installing || !airPlay.installed);
+  stopAirPlayButton.disabled = !airPlay.running;
+  setupAirPlayButton.disabled = Boolean(airPlay.installing || airPlay.installed);
+  setupAirPlayButton.textContent = airPlay.installing
+    ? "Installing..."
+    : airPlay.installed
+      ? "AirPlay engine installed"
+      : "Install AirPlay engine";
+}
+
 function renderState(state) {
   currentState = state;
   const canUseStream = Boolean(state.streamReady && state.streamUrl);
   const previewEnabled = Boolean(previewEnabledInput.checked);
   const webRtc = state.webRtc || {};
+  const airPlay = state.airPlay || {};
+  const airPlayRunning = Boolean(airPlay.running);
+  const airPlayMirroring = airPlay.status === "mirroring";
   const webRtcRunning = Boolean(webRtc.running);
   const receiverName = normalizeReceiverName(webRtc.receiverName || receiverNameInput.value);
   const webRtcSenderUrls = Array.isArray(webRtc.senderUrls) ? webRtc.senderUrls : [];
@@ -167,7 +228,7 @@ function renderState(state) {
     ? `${webRtc.clients?.senders || 0} sender / ${webRtc.clients?.receivers || 0} receiver`
     : "Stopped";
   const hasWebRtcSender = Number(webRtc.clients?.senders || 0) > 0;
-  const activeError = state.error || webRtc.error || "";
+  const activeError = state.error || webRtc.error || airPlay.error || "";
   const webRtcPreviewUrl = webRtc.receiverStatsUrl || (webRtc.receiverUrl ? `${webRtc.receiverUrl}?stats=1` : "");
   const canUseWebRtcPreview = Boolean(webRtcRunning && webRtcPreviewUrl);
 
@@ -178,7 +239,6 @@ function renderState(state) {
   if (document.activeElement !== receiverNameInput) {
     receiverNameInput.value = receiverName;
   }
-  receiverNameInput.disabled = webRtcRunning;
   receiverProfileName.textContent = webRtc.receiverProfile?.name || receiverName;
   webRtcReceiverUrl.textContent = webRtc.receiverUrl || "-";
   webRtcSenderUrl.textContent = preferredSenderUrl || "-";
@@ -192,7 +252,7 @@ function renderState(state) {
       : "Stopped";
   startedAt.textContent = formatDate(state.startedAt);
 
-  statusPill.dataset.running = String(Boolean(state.running || webRtcRunning));
+  statusPill.dataset.running = String(Boolean(state.running || webRtcRunning || airPlayRunning));
   statusPill.dataset.error = String(Boolean(activeError));
   statusText.textContent = activeError
     ? "Error"
@@ -200,24 +260,36 @@ function renderState(state) {
       ? state.streamReady
         ? "Streaming"
         : "Starting"
+    : airPlayMirroring
+      ? "Mirroring"
     : webRtcRunning
       ? hasWebRtcSender
         ? "Receiving"
         : "Waiting"
+    : airPlayRunning
+      ? "Waiting"
       : "Idle";
   stageReceiverName.textContent = receiverName;
   stageStatus.textContent = activeError
     ? "Receiver error"
+    : airPlayMirroring
+      ? "Mirroring iPhone screen over AirPlay"
     : webRtcRunning
       ? hasWebRtcSender
         ? "Receiving iPhone screen"
         : "Waiting for ReplayMirror"
+    : airPlayRunning
+      ? "Waiting for iPhone Screen Mirroring"
       : "Receiver stopped";
-  stageHint.textContent = webRtcRunning
-    ? hasWebRtcSender
-      ? "Live preview is active"
-      : `${receiverName} is visible on the LAN`
-    : "Receiver offline";
+  stageHint.textContent = airPlayMirroring
+    ? "AirPlay mirroring is live in the UxPlay window"
+    : webRtcRunning
+      ? hasWebRtcSender
+        ? "Live preview is active"
+        : `${receiverName} is visible on the LAN`
+    : airPlayRunning
+      ? `Control Center > Screen Mirroring > ${receiverName}`
+      : "Receiver offline";
 
   stopButton.disabled = !state.running;
   startButton.disabled = Boolean(state.running);
@@ -229,6 +301,8 @@ function renderState(state) {
   openWebRtcButton.disabled = !webRtcRunning;
   copyWebRtcReceiverButton.disabled = !webRtcRunning;
   copyWebRtcSenderButton.disabled = !webRtcRunning;
+  receiverNameInput.disabled = webRtcRunning || airPlayRunning;
+  renderAirPlay(state);
 
   if (canUseWebRtcPreview && previewEnabled) {
     emptyState.hidden = true;
@@ -253,6 +327,10 @@ function renderState(state) {
         ? "In-app preview is paused."
         : webRtcRunning
           ? `Waiting for video on ${receiverName}.`
+        : airPlayMirroring
+          ? "AirPlay video is playing in its own window."
+        : airPlayRunning
+          ? `On the iPhone: Control Center > Screen Mirroring > ${receiverName}.`
           : "No iPhone broadcast connected.";
   }
 
@@ -393,6 +471,22 @@ copyWebRtcReceiverButton.addEventListener("click", async () => {
 copyWebRtcSenderButton.addEventListener("click", async () => {
   const result = await window.mirrorPhone.copyWebRtcSenderUrl();
   appendLocalLog(`Copied manual iPhone URL: ${result.url}`);
+});
+
+startAirPlayButton.addEventListener("click", async () => {
+  const receiverName = normalizeReceiverName(receiverNameInput.value);
+  appendLocalLog(`Starting AirPlay receiver: ${receiverName}.`);
+  renderState(await window.mirrorPhone.startAirPlay({ name: receiverName }));
+});
+
+stopAirPlayButton.addEventListener("click", async () => {
+  appendLocalLog("Stopping AirPlay receiver.");
+  renderState(await window.mirrorPhone.stopAirPlay());
+});
+
+setupAirPlayButton.addEventListener("click", async () => {
+  appendLocalLog("Installing the AirPlay engine (UxPlay + GStreamer).");
+  renderState(await window.mirrorPhone.setupAirPlay());
 });
 
 clearLogButton.addEventListener("click", () => {

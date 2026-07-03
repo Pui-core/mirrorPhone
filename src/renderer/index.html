@@ -28,6 +28,42 @@
             <input id="receiverNameInput" spellcheck="false" maxlength="32" value="mirrorPhone" />
           </div>
 
+          <div class="section-title">AirPlay (no iPhone app)</div>
+
+          <div class="button-grid">
+            <button id="startAirPlayButton" class="primary" type="button" title="Start the AirPlay screen mirroring receiver">
+              Start AirPlay
+            </button>
+            <button id="stopAirPlayButton" class="danger" type="button" title="Stop the AirPlay receiver">
+              Stop
+            </button>
+            <button
+              id="setupAirPlayButton"
+              class="secondary span-2"
+              type="button"
+              title="Download the free UxPlay + GStreamer engine (about 110 MB, first time only)"
+            >
+              Install AirPlay engine
+            </button>
+          </div>
+
+          <div class="info-panel">
+            <div class="metric">
+              <span>AirPlay status</span>
+              <strong id="airPlayStatus">Stopped</strong>
+            </div>
+            <div class="metric">
+              <span>Engine</span>
+              <strong id="airPlayEngine">Checking...</strong>
+            </div>
+            <div class="metric">
+              <span>Bonjour</span>
+              <strong id="airPlayBonjour">Checking...</strong>
+            </div>
+          </div>
+
+          <div class="section-title">ReplayKit LAN receiver (OBS)</div>
+
           <div class="field-group">
             <label for="webRtcPortInput">Signal port</label>
             <input id="webRtcPortInput" type="number" min="1024" max="65535" value="8787" />

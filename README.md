@@ -1,10 +1,34 @@
 # mirrorPhone
 
-64-bit Windows LAN receiver for iPhone screen mirroring through ReplayKit +
-WebRTC.
+Free, high-quality iPhone screen mirroring receiver for 64-bit Windows —
+a LonelyScreen replacement without the license fee.
 
-mirrorPhone now uses a LonelyScreen-inspired receiver flow without copying
-LonelyScreen or AirPlay internals:
+## AirPlay mode (recommended, no iPhone app)
+
+mirrorPhone can receive native **AirPlay Screen Mirroring**, so the iPhone
+needs no extra app and the video is H.264 high quality:
+
+1. Start mirrorPhone and click `Install AirPlay engine` (first time only,
+   about 110 MB download).
+2. Click `Start AirPlay`.
+3. On the iPhone: Control Center > Screen Mirroring > pick the receiver.
+4. The mirror opens in its own video window at up to 1080p/60fps.
+
+The engine is the open-source GPLv3 [UxPlay](https://github.com/FDH2/UxPlay)
+via the prebuilt [uxplay-windows](https://github.com/leapbtw/uxplay-windows)
+bundle (uxplay-windows.exe + GStreamer + bundled mDNSResponder, so Apple
+Bonjour does not need to be installed separately). It is downloaded into
+`vendor/uxplay/` at setup time, runs as a separate process, and is not part
+of this repository. You can reinstall it any time with:
+
+```bash
+npm run setup:airplay
+```
+
+## ReplayKit LAN mode (OBS Browser Source)
+
+The original LonelyScreen-inspired receiver flow (no AirPlay internals) is
+still available for OBS capture through ReplayKit + WebRTC:
 
 1. Windows starts a named receiver profile.
 2. `/health` exposes that receiver name, LAN/WebRTC transport, and endpoints.

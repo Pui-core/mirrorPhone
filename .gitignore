@@ -1,5 +1,6 @@
 node_modules/
 vendor/go-ios/
+vendor/uxplay/
 selfIdentity.plist
 dist/
 coverage/
