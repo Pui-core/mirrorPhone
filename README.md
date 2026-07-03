@@ -6,13 +6,16 @@ a LonelyScreen replacement without the license fee.
 ## AirPlay mode (recommended, no iPhone app)
 
 mirrorPhone can receive native **AirPlay Screen Mirroring**, so the iPhone
-needs no extra app and the video is H.264 high quality:
+needs no extra app and the video is H.264 high quality. The UI is a single
+start button plus instructions:
 
-1. Start mirrorPhone and click `Install AirPlay engine` (first time only,
-   about 110 MB download).
-2. Click `Start AirPlay`.
-3. On the iPhone: Control Center > Screen Mirroring > pick the receiver.
-4. The mirror opens in its own video window at up to 1080p/60fps.
+1. Click `スタート` (the first click auto-downloads the free engine,
+   about 110 MB).
+2. On the iPhone: Control Center > Screen Mirroring > pick the receiver.
+3. The mirror opens in its own video window at up to 1080p/60fps.
+
+The same button also starts the ReplayKit LAN receiver in the background, so
+the OBS Browser Source at `http://127.0.0.1:8787/receiver` keeps working.
 
 The engine is the open-source GPLv3 [UxPlay](https://github.com/FDH2/UxPlay)
 via the prebuilt [uxplay-windows](https://github.com/leapbtw/uxplay-windows)

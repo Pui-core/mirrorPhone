@@ -20,107 +20,41 @@
       </section>
 
       <section class="workspace">
-        <aside class="controls" aria-label="LAN mirror controls">
-          <div class="section-title no-divider">Receiver</div>
+        <aside class="controls" aria-label="Mirror controls">
+          <button id="mirrorToggleButton" class="primary main-toggle" type="button">スタート</button>
 
-          <div class="field-group">
-            <label for="receiverNameInput">Receiver name</label>
-            <input id="receiverNameInput" spellcheck="false" maxlength="32" value="mirrorPhone" />
-          </div>
-
-          <div class="section-title">AirPlay (no iPhone app)</div>
-
-          <div class="button-grid">
-            <button id="startAirPlayButton" class="primary" type="button" title="Start the AirPlay screen mirroring receiver">
-              Start AirPlay
-            </button>
-            <button id="stopAirPlayButton" class="danger" type="button" title="Stop the AirPlay receiver">
-              Stop
-            </button>
-            <button
-              id="setupAirPlayButton"
-              class="secondary span-2"
-              type="button"
-              title="Download the free UxPlay + GStreamer engine (about 110 MB, first time only)"
-            >
-              Install AirPlay engine
-            </button>
-          </div>
-
-          <div class="info-panel">
-            <div class="metric">
-              <span>AirPlay status</span>
-              <strong id="airPlayStatus">Stopped</strong>
-            </div>
-            <div class="metric">
-              <span>Engine</span>
-              <strong id="airPlayEngine">Checking...</strong>
-            </div>
-            <div class="metric">
-              <span>Bonjour</span>
-              <strong id="airPlayBonjour">Checking...</strong>
-            </div>
-          </div>
-
-          <div class="section-title">ReplayKit LAN receiver (OBS)</div>
-
-          <div class="field-group">
-            <label for="webRtcPortInput">Signal port</label>
-            <input id="webRtcPortInput" type="number" min="1024" max="65535" value="8787" />
-          </div>
-
-          <div class="button-grid">
-            <button id="startWebRtcButton" class="primary" type="button" title="Start LAN receiver">
-              Start Receiver
-            </button>
-            <button id="stopWebRtcButton" class="danger" type="button" title="Stop LAN receiver">
-              Stop
-            </button>
-            <button id="openWebRtcButton" class="secondary" type="button" title="Open WebRTC capture window">
-              Stats
-            </button>
-            <button id="copyWebRtcReceiverButton" class="secondary" type="button" title="Copy OBS Browser Source URL">
-              Copy OBS
-            </button>
-            <button
-              id="copyWebRtcSenderButton"
-              class="secondary span-2"
-              type="button"
-              title="Copy manual iPhone ReplayKit sender URL"
-            >
-              Copy Manual iPhone URL
-            </button>
-          </div>
-
-          <label class="toggle-row" for="previewEnabledInput">
-            <input id="previewEnabledInput" type="checkbox" checked />
-            <span>Show preview in this window</span>
-          </label>
-
-          <div class="info-panel">
-            <div class="metric">
-              <span>Receiver profile</span>
-              <strong id="receiverProfileName">mirrorPhone</strong>
-            </div>
-            <div class="metric">
-              <span>OBS receiver</span>
-              <strong id="webRtcReceiverUrl">http://127.0.0.1:8787/receiver</strong>
-            </div>
-            <div class="metric">
-              <span>Manual iPhone URL</span>
-              <strong id="webRtcSenderUrl">ws://LAN-IP:8787/ws/sender</strong>
-            </div>
-            <div class="metric">
-              <span>LAN candidates</span>
-              <strong id="webRtcSenderCandidates">Start to list LAN URLs</strong>
-            </div>
-            <div class="metric">
-              <span>Peers</span>
-              <strong id="webRtcPeers">Stopped</strong>
-            </div>
+          <div class="instructions" id="instructions">
+            <p class="instructions-title">使い方</p>
+            <ol>
+              <li>「スタート」を押す<br /><small>初回はエンジンを自動ダウンロード(約110MB)</small></li>
+              <li>iPhoneでコントロールセンターを開く</li>
+              <li>「画面ミラーリング」→ <strong id="instructionReceiverName">mirrorPhone</strong> を選ぶ</li>
+            </ol>
+            <p class="note">iPhone側のアプリは不要。高画質(最大1080p/60fps)・無料。</p>
+            <p class="note" id="mirrorHint"></p>
           </div>
 
           <div class="legacy-controls" hidden aria-hidden="true">
+            <label for="receiverNameInput">Receiver name</label>
+            <input id="receiverNameInput" spellcheck="false" maxlength="32" value="mirrorPhone" />
+            <button id="startAirPlayButton" type="button">Start AirPlay</button>
+            <button id="stopAirPlayButton" type="button">Stop</button>
+            <button id="setupAirPlayButton" type="button">Install AirPlay engine</button>
+            <strong id="airPlayStatus">Stopped</strong>
+            <strong id="airPlayEngine">Checking...</strong>
+            <strong id="airPlayBonjour">Checking...</strong>
+            <input id="webRtcPortInput" type="number" min="1024" max="65535" value="8787" />
+            <button id="startWebRtcButton" type="button">Start Receiver</button>
+            <button id="stopWebRtcButton" type="button">Stop</button>
+            <button id="openWebRtcButton" type="button">Stats</button>
+            <button id="copyWebRtcReceiverButton" type="button">Copy OBS</button>
+            <button id="copyWebRtcSenderButton" type="button">Copy Manual iPhone URL</button>
+            <input id="previewEnabledInput" type="checkbox" checked />
+            <strong id="receiverProfileName">mirrorPhone</strong>
+            <strong id="webRtcReceiverUrl">http://127.0.0.1:8787/receiver</strong>
+            <strong id="webRtcSenderUrl">ws://LAN-IP:8787/ws/sender</strong>
+            <strong id="webRtcSenderCandidates">Start to list LAN URLs</strong>
+            <strong id="webRtcPeers">Stopped</strong>
             <input id="commandInput" spellcheck="false" value="ios" />
             <select id="deviceSelect">
               <option value="">Auto detect first device</option>
@@ -160,7 +94,7 @@
           </div>
         </section>
 
-        <aside class="diagnostics" aria-label="Diagnostics">
+        <aside class="diagnostics" aria-label="Diagnostics" hidden>
           <div class="panel-header">
             <h2>Diagnostics</h2>
             <button id="clearLogButton" class="icon-button" type="button" title="Clear local log">Clear</button>

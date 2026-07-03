@@ -39,6 +39,7 @@ let tunnelProcess = null;
 let startToken = 0;
 let airPlayManager = null;
 let airPlaySetupProcess = null;
+let airPlaySetupPromise = null;
 
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
 app.commandLine.appendSwitch("disable-background-timer-throttling");
@@ -372,10 +373,10 @@ function checkAirPlayStatus() {
   return snapshot();
 }
 
-function setupAirPlayEngine() {
+function runAirPlaySetup() {
   if (airPlaySetupProcess) {
     appendOutput("airplay-setup", "AirPlay engine setup is already running.");
-    return snapshot();
+    return airPlaySetupPromise || Promise.resolve(false);
   }
 
   const scriptPath = path.join(__dirname, "../../scripts/setup-airplay.js");
@@ -391,24 +392,56 @@ function setupAirPlayEngine() {
   airPlaySetupProcess.stdout?.on("data", forward);
   airPlaySetupProcess.stderr?.on("data", forward);
 
-  airPlaySetupProcess.on("error", (error) => {
-    airPlaySetupProcess = null;
-    updateAirPlayState({ installing: false, error: `Setup failed: ${error.message}` });
-    appendOutput("airplay-setup", `Setup failed: ${error.message}`);
+  airPlaySetupPromise = new Promise((resolve) => {
+    airPlaySetupProcess.on("error", (error) => {
+      airPlaySetupProcess = null;
+      updateAirPlayState({ installing: false, error: `Setup failed: ${error.message}` });
+      appendOutput("airplay-setup", `Setup failed: ${error.message}`);
+      resolve(false);
+    });
+
+    airPlaySetupProcess.on("exit", (code) => {
+      airPlaySetupProcess = null;
+
+      if (code === 0) {
+        const status = createAirPlayManager().status();
+        updateAirPlayState({ ...status, installing: false, running: state.airPlay.running, error: "" });
+        appendOutput("airplay-setup", "AirPlay engine is ready.");
+      } else {
+        updateAirPlayState({ installing: false, error: "AirPlay engine setup failed. Check the log." });
+      }
+
+      resolve(code === 0);
+    });
   });
 
-  airPlaySetupProcess.on("exit", (code) => {
-    airPlaySetupProcess = null;
+  return airPlaySetupPromise;
+}
 
-    if (code === 0) {
-      const status = createAirPlayManager().status();
-      updateAirPlayState({ ...status, installing: false, running: state.airPlay.running, error: "" });
-      appendOutput("airplay-setup", "AirPlay engine is ready. Click Start AirPlay.");
-    } else {
-      updateAirPlayState({ installing: false, error: "AirPlay engine setup failed. Check the log." });
+function setupAirPlayEngine() {
+  runAirPlaySetup();
+  return snapshot();
+}
+
+async function startAllReceivers() {
+  const status = createAirPlayManager().status();
+
+  if (!status.installed) {
+    const installed = await runAirPlaySetup();
+
+    if (!installed) {
+      return snapshot();
     }
-  });
+  }
 
+  await startAirPlayReceiver({ name: state.webRtc.receiverName });
+  await startWebRtcReceiver({ port: state.webRtc.port, receiverName: state.webRtc.receiverName });
+  return snapshot();
+}
+
+async function stopAllReceivers() {
+  await stopAirPlayReceiver();
+  await stopWebRtcReceiver();
   return snapshot();
 }
 
@@ -960,6 +993,8 @@ app.whenReady().then(() => {
   ipcMain.handle("mirror:stop-airplay", () => stopAirPlayReceiver());
   ipcMain.handle("mirror:check-airplay", () => checkAirPlayStatus());
   ipcMain.handle("mirror:setup-airplay", () => setupAirPlayEngine());
+  ipcMain.handle("mirror:start-all", () => startAllReceivers());
+  ipcMain.handle("mirror:stop-all", () => stopAllReceivers());
 
   createWindow();
   checkAirPlayStatus();

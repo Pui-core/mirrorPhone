@@ -260,6 +260,18 @@ if (
 }
 
 if (
+  !mainJs.includes("mirror:start-all") ||
+  !mainJs.includes("startAllReceivers") ||
+  !preloadJs.includes("startAll") ||
+  !rendererHtml.includes("mirrorToggleButton") ||
+  !rendererHtml.includes("画面ミラーリング") ||
+  !rendererJs.includes("startAll") ||
+  !rendererCss.includes("main-toggle")
+) {
+  throw new Error("Simplified UI must expose a single start/stop toggle with usage instructions");
+}
+
+if (
   !receiverHtml.includes("remoteVideo") ||
   !receiverJs.includes("RTCPeerConnection") ||
   !receiverJs.includes("/ws/receiver") ||

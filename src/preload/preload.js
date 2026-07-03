@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld("mirrorPhone", {
   stopAirPlay: () => ipcRenderer.invoke("mirror:stop-airplay"),
   checkAirPlay: () => ipcRenderer.invoke("mirror:check-airplay"),
   setupAirPlay: () => ipcRenderer.invoke("mirror:setup-airplay"),
+  startAll: () => ipcRenderer.invoke("mirror:start-all"),
+  stopAll: () => ipcRenderer.invoke("mirror:stop-all"),
   onState: (callback) => {
     const listener = (_event, state) => callback(state);
     ipcRenderer.on("mirror:state", listener);

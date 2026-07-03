@@ -17,6 +17,9 @@ const stopWebRtcButton = document.getElementById("stopWebRtcButton");
 const openWebRtcButton = document.getElementById("openWebRtcButton");
 const copyWebRtcReceiverButton = document.getElementById("copyWebRtcReceiverButton");
 const copyWebRtcSenderButton = document.getElementById("copyWebRtcSenderButton");
+const mirrorToggleButton = document.getElementById("mirrorToggleButton");
+const instructionReceiverName = document.getElementById("instructionReceiverName");
+const mirrorHint = document.getElementById("mirrorHint");
 const startAirPlayButton = document.getElementById("startAirPlayButton");
 const stopAirPlayButton = document.getElementById("stopAirPlayButton");
 const setupAirPlayButton = document.getElementById("setupAirPlayButton");
@@ -304,6 +307,22 @@ function renderState(state) {
   receiverNameInput.disabled = webRtcRunning || airPlayRunning;
   renderAirPlay(state);
 
+  const anyReceiverRunning = airPlayRunning || webRtcRunning;
+  const busy = Boolean(airPlay.installing);
+  mirrorToggleButton.textContent = busy ? "準備中..." : anyReceiverRunning ? "停止" : "スタート";
+  mirrorToggleButton.disabled = busy;
+  mirrorToggleButton.classList.toggle("running", anyReceiverRunning);
+  instructionReceiverName.textContent = receiverName;
+  mirrorHint.textContent = activeError
+    ? activeError
+    : busy
+      ? "エンジンをダウンロードしています(約110MB)..."
+      : airPlayMirroring
+        ? "ミラーリング中です。映像は専用ウィンドウに表示されます。"
+        : anyReceiverRunning
+          ? "受信待機中。iPhoneから接続してください。"
+          : "";
+
   if (canUseWebRtcPreview && previewEnabled) {
     emptyState.hidden = true;
     streamImage.hidden = true;
@@ -471,6 +490,20 @@ copyWebRtcReceiverButton.addEventListener("click", async () => {
 copyWebRtcSenderButton.addEventListener("click", async () => {
   const result = await window.mirrorPhone.copyWebRtcSenderUrl();
   appendLocalLog(`Copied manual iPhone URL: ${result.url}`);
+});
+
+mirrorToggleButton.addEventListener("click", async () => {
+  const airPlay = currentState?.airPlay || {};
+  const webRtc = currentState?.webRtc || {};
+
+  if (airPlay.running || webRtc.running) {
+    appendLocalLog("Stopping all receivers.");
+    renderState(await window.mirrorPhone.stopAll());
+    return;
+  }
+
+  appendLocalLog("Starting mirror receivers.");
+  renderState(await window.mirrorPhone.startAll());
 });
 
 startAirPlayButton.addEventListener("click", async () => {
