@@ -201,6 +201,26 @@ function createSignalUrls(port, addresses = getLocalIPv4Candidates()) {
   };
 }
 
+function createPortInUseMessage(port, healthStatus = null) {
+  const normalizedPort = normalizeSignalPort(port, { allowZero: true });
+  const profile = healthStatus?.receiverProfile;
+  const receiverName = profile?.name || healthStatus?.receiverName || "";
+  const isMirrorPhone = profile?.kind === "mirrorphone-replaykit" || Boolean(healthStatus?.receiverName);
+
+  if (isMirrorPhone) {
+    const label = receiverName ? ` ("${receiverName}")` : "";
+    return (
+      `Port ${normalizedPort} is already used by another mirrorPhone receiver${label} on this PC. ` +
+      "Close the duplicate mirrorPhone window and use the instance that is already running."
+    );
+  }
+
+  return (
+    `Port ${normalizedPort} is already used by another application. ` +
+    "Close that application or choose a different signal port."
+  );
+}
+
 function createReceiverProfile({
   receiverName = DEFAULT_RECEIVER_NAME,
   port = DEFAULT_WEBRTC_SIGNAL_PORT,
@@ -543,6 +563,7 @@ module.exports = {
   DEFAULT_RECEIVER_NAME,
   DEFAULT_WEBRTC_SIGNAL_PORT,
   WebRtcSignalingServer,
+  createPortInUseMessage,
   createReceiverProfile,
   createSignalUrls,
   getLocalIPv4Candidates,
