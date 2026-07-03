@@ -9,6 +9,7 @@ const openButton = document.getElementById("openButton");
 const copyUrlButton = document.getElementById("copyUrlButton");
 const obsButton = document.getElementById("obsButton");
 const autoTunnelInput = document.getElementById("autoTunnelInput");
+const receiverNameInput = document.getElementById("receiverNameInput");
 const previewEnabledInput = document.getElementById("previewEnabledInput");
 const webRtcPortInput = document.getElementById("webRtcPortInput");
 const startWebRtcButton = document.getElementById("startWebRtcButton");
@@ -20,6 +21,7 @@ const clearLogButton = document.getElementById("clearLogButton");
 const statusPill = document.getElementById("statusPill");
 const statusText = document.getElementById("statusText");
 const streamUrl = document.getElementById("streamUrl");
+const receiverProfileName = document.getElementById("receiverProfileName");
 const webRtcReceiverUrl = document.getElementById("webRtcReceiverUrl");
 const webRtcSenderUrl = document.getElementById("webRtcSenderUrl");
 const webRtcSenderCandidates = document.getElementById("webRtcSenderCandidates");
@@ -32,6 +34,9 @@ const streamImage = document.getElementById("streamImage");
 const webRtcPreview = document.getElementById("webRtcPreview");
 const emptyState = document.getElementById("emptyState");
 const emptyMessage = document.getElementById("emptyMessage");
+const stageReceiverName = document.getElementById("stageReceiverName");
+const stageStatus = document.getElementById("stageStatus");
+const stageHint = document.getElementById("stageHint");
 
 let localLog = [];
 let currentState = null;
@@ -40,6 +45,11 @@ let currentStreamUrl = "";
 let currentWebRtcPreviewUrl = "";
 let deviceSelectionTouched = false;
 let userSelectedUdid = "";
+
+function normalizeReceiverName(value) {
+  const receiverName = String(value || "").trim().slice(0, 32);
+  return receiverName || "mirrorPhone";
+}
 
 function appendLocalLog(line) {
   localLog.push(`[ui] ${line}`);
@@ -138,6 +148,7 @@ function renderState(state) {
   const previewEnabled = Boolean(previewEnabledInput.checked);
   const webRtc = state.webRtc || {};
   const webRtcRunning = Boolean(webRtc.running);
+  const receiverName = normalizeReceiverName(webRtc.receiverName || receiverNameInput.value);
   const webRtcSenderUrls = Array.isArray(webRtc.senderUrls) ? webRtc.senderUrls : [];
   const senderCandidates = Array.isArray(webRtc.senderCandidates) ? webRtc.senderCandidates : [];
   const preferredSender =
@@ -151,10 +162,12 @@ function renderState(state) {
         .slice(0, 4)
         .map((candidate) => `${candidate.warning ? "check " : "use "}${candidate.url}`)
         .join("\n")
-    : "Start RTC to list LAN URLs";
+    : "Start to list LAN URLs";
   const webRtcClientText = webRtcRunning
     ? `${webRtc.clients?.senders || 0} sender / ${webRtc.clients?.receivers || 0} receiver`
     : "Stopped";
+  const hasWebRtcSender = Number(webRtc.clients?.senders || 0) > 0;
+  const activeError = state.error || webRtc.error || "";
   const webRtcPreviewUrl = webRtc.receiverStatsUrl || (webRtc.receiverUrl ? `${webRtc.receiverUrl}?stats=1` : "");
   const canUseWebRtcPreview = Boolean(webRtcRunning && webRtcPreviewUrl);
 
@@ -162,6 +175,11 @@ function renderState(state) {
   portInput.value = state.port || portInput.value;
   streamUrl.textContent = state.streamUrl;
   webRtcPortInput.value = webRtc.port || webRtcPortInput.value;
+  if (document.activeElement !== receiverNameInput) {
+    receiverNameInput.value = receiverName;
+  }
+  receiverNameInput.disabled = webRtcRunning;
+  receiverProfileName.textContent = webRtc.receiverProfile?.name || receiverName;
   webRtcReceiverUrl.textContent = webRtc.receiverUrl || "-";
   webRtcSenderUrl.textContent = preferredSenderUrl || "-";
   webRtcSenderCandidates.textContent = candidateText || "-";
@@ -174,17 +192,32 @@ function renderState(state) {
       : "Stopped";
   startedAt.textContent = formatDate(state.startedAt);
 
-  statusPill.dataset.running = String(Boolean(state.running));
-  statusPill.dataset.error = String(Boolean(state.error));
-  statusText.textContent = state.error
+  statusPill.dataset.running = String(Boolean(state.running || webRtcRunning));
+  statusPill.dataset.error = String(Boolean(activeError));
+  statusText.textContent = activeError
     ? "Error"
     : state.running
       ? state.streamReady
         ? "Streaming"
         : "Starting"
-      : webRtcRunning
-        ? "RTC"
+    : webRtcRunning
+      ? hasWebRtcSender
+        ? "Receiving"
+        : "Waiting"
       : "Idle";
+  stageReceiverName.textContent = receiverName;
+  stageStatus.textContent = activeError
+    ? "Receiver error"
+    : webRtcRunning
+      ? hasWebRtcSender
+        ? "Receiving iPhone screen"
+        : "Waiting for ReplayMirror"
+      : "Receiver stopped";
+  stageHint.textContent = webRtcRunning
+    ? hasWebRtcSender
+      ? "Live preview is active"
+      : `${receiverName} is visible on the LAN`
+    : "Receiver offline";
 
   stopButton.disabled = !state.running;
   startButton.disabled = Boolean(state.running);
@@ -219,8 +252,8 @@ function renderState(state) {
       (canUseWebRtcPreview || (state.running && canUseStream)) && !previewEnabled
         ? "In-app preview is paused."
         : webRtcRunning
-          ? "Waiting for ReplayKit broadcast from iPhone."
-        : "Connect an iPhone, trust this PC, then start the stream.";
+          ? `Waiting for video on ${receiverName}.`
+          : "No iPhone broadcast connected.";
   }
 
   if (state.error && state.error !== lastError) {
@@ -331,13 +364,19 @@ previewEnabledInput.addEventListener("change", () => {
 });
 
 startWebRtcButton.addEventListener("click", async () => {
-  appendLocalLog("Starting WebRTC receiver.");
-  renderState(await window.mirrorPhone.startWebRtc({ port: webRtcPortInput.value }));
-  appendLocalLog("In-app WebRTC preview is active. RTC Peers should show at least 1 receiver.");
+  const receiverName = normalizeReceiverName(receiverNameInput.value);
+  appendLocalLog(`Starting LAN receiver: ${receiverName}.`);
+  renderState(
+    await window.mirrorPhone.startWebRtc({
+      port: webRtcPortInput.value,
+      receiverName: receiverName,
+    }),
+  );
+  appendLocalLog(`Receiver profile is active for ${receiverName}.`);
 });
 
 stopWebRtcButton.addEventListener("click", async () => {
-  appendLocalLog("Stopping WebRTC receiver.");
+  appendLocalLog("Stopping LAN receiver.");
   renderState(await window.mirrorPhone.stopWebRtc());
 });
 
@@ -353,8 +392,7 @@ copyWebRtcReceiverButton.addEventListener("click", async () => {
 
 copyWebRtcSenderButton.addEventListener("click", async () => {
   const result = await window.mirrorPhone.copyWebRtcSenderUrl();
-  appendLocalLog(`Copied iPhone sender URL: ${result.url}`);
-  appendLocalLog("If this URL does not connect from iPhone Safari, try the next LAN candidate or allow the Windows firewall prompt.");
+  appendLocalLog(`Copied manual iPhone URL: ${result.url}`);
 });
 
 clearLogButton.addEventListener("click", () => {
@@ -365,5 +403,4 @@ clearLogButton.addEventListener("click", () => {
 window.mirrorPhone.onState(renderState);
 window.mirrorPhone.getState().then((state) => {
   renderState(state);
-  refreshDevices({ silent: true });
 });

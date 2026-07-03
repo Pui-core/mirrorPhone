@@ -7,8 +7,6 @@ set "ELECTRON_DIR=%APP_DIR%\node_modules\electron"
 set "ELECTRON_DIST=%ELECTRON_DIR%\dist"
 set "ELECTRON_EXE=%ELECTRON_DIST%\electron.exe"
 set "ELECTRON_INSTALL_JS=%ELECTRON_DIR%\install.js"
-set "GO_IOS_EXE=%APP_DIR%\vendor\go-ios\ios.exe"
-set "GO_IOS_INSTALL_PS1=%APP_DIR%\scripts\install-go-ios.ps1"
 
 where node >nul 2>nul
 if errorlevel 1 (
@@ -24,28 +22,11 @@ if errorlevel 1 (
   exit /b 1
 )
 
-where powershell >nul 2>nul
-if errorlevel 1 (
-  echo PowerShell was not found. It is required to install go-ios automatically.
-  pause
-  exit /b 1
-)
-
 if not exist "%ELECTRON_INSTALL_JS%" (
   echo Installing dependencies...
   call npm install
   if errorlevel 1 (
     echo npm install failed.
-    pause
-    exit /b 1
-  )
-)
-
-if not exist "%GO_IOS_EXE%" (
-  echo Installing go-ios for Windows...
-  powershell -NoProfile -ExecutionPolicy Bypass -File "%GO_IOS_INSTALL_PS1%"
-  if errorlevel 1 (
-    echo go-ios install failed.
     pause
     exit /b 1
   )
@@ -74,7 +55,6 @@ if not exist "%ELECTRON_EXE%" (
   exit /b 1
 )
 
-set "MIRRORPHONE_IOS_COMMAND=%GO_IOS_EXE%"
 echo Starting mirrorPhone...
 "%ELECTRON_EXE%" "%APP_DIR%"
 if errorlevel 1 (

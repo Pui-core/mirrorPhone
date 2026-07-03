@@ -223,6 +223,11 @@ select:focus {
   text-transform: uppercase;
 }
 
+.section-title.no-divider {
+  border-top: 0;
+  padding-top: 0;
+}
+
 .toggle-row {
   display: flex;
   align-items: center;
@@ -326,40 +331,27 @@ select:focus {
   min-height: 0;
 }
 
-.phone-frame {
+.receiver-stage {
   display: grid;
-  place-items: center;
-  width: min(100%, 460px);
-  aspect-ratio: 9 / 19.5;
-  border: 1px solid #101828;
-  border-radius: 34px;
-  padding: 16px;
-  background: linear-gradient(145deg, #1f2933, #06080a);
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: min(100%, 720px);
+  height: min(100%, 560px);
+  min-height: 440px;
+  overflow: hidden;
+  border: 1px solid #15181d;
+  border-radius: 8px;
+  background: #030406;
   box-shadow: 0 28px 70px rgba(23, 32, 42, 0.28);
 }
 
-.phone-screen {
+.receiver-screen {
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border-radius: 23px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 18%),
-    #101828;
-}
-
-.phone-screen::before {
-  content: "";
-  position: absolute;
-  top: 9px;
-  width: 84px;
-  height: 22px;
-  border-radius: 999px;
   background: #050608;
-  z-index: 2;
 }
 
 #streamImage,
@@ -379,9 +371,9 @@ select:focus {
 
 .empty-state {
   display: grid;
-  gap: 16px;
+  gap: 10px;
   justify-items: center;
-  width: min(78%, 300px);
+  width: min(78%, 360px);
   color: #d0d5dd;
   text-align: center;
 }
@@ -392,21 +384,77 @@ select:focus {
   display: none;
 }
 
-.empty-icon {
-  display: grid;
-  place-items: center;
-  width: 76px;
+.monitor-icon {
+  position: relative;
+  width: 112px;
   height: 76px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 18px;
+  margin-bottom: 8px;
+  border: 3px solid rgba(255, 255, 255, 0.66);
+  border-radius: 8px;
+}
+
+.monitor-icon::before,
+.monitor-icon::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.66);
+}
+
+.monitor-icon::before {
+  bottom: -19px;
+  width: 18px;
+  height: 16px;
+}
+
+.monitor-icon::after {
+  bottom: -27px;
+  width: 58px;
+  height: 4px;
+  border-radius: 999px;
+}
+
+.empty-state strong {
+  margin-top: 18px;
   color: #ffffff;
-  font-size: 16px;
-  font-weight: 900;
+  font-size: 28px;
+  line-height: 1.15;
+}
+
+.empty-state span:not(.monitor-icon) {
+  color: #8fd8d1;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
 }
 
 .empty-state p {
   margin: 0;
+  color: #aeb8c5;
   line-height: 1.5;
+}
+
+.receiver-dock {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  border-top: 1px solid #15181d;
+  padding: 0 16px;
+  background: #0b0d10;
+  color: #aeb8c5;
+  font-size: 13px;
+}
+
+.record-button {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #d92d20;
+  box-shadow: 0 0 0 5px rgba(217, 45, 32, 0.15);
 }
 
 .diagnostics {
