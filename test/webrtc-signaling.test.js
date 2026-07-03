@@ -2,10 +2,13 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
 const {
+  DEFAULT_RECEIVER_NAME,
   DEFAULT_WEBRTC_SIGNAL_PORT,
   WebRtcSignalingServer,
+  createReceiverProfile,
   createSignalUrls,
   getLocalIPv4Candidates,
+  normalizeReceiverName,
   normalizeSignalPort,
 } = require("../src/main/webrtc-signaling");
 const { WebSocket } = require("ws");
@@ -16,6 +19,12 @@ test("normalizes WebRTC signaling ports", () => {
   assert.equal(normalizeSignalPort("80"), DEFAULT_WEBRTC_SIGNAL_PORT);
   assert.equal(normalizeSignalPort("0"), DEFAULT_WEBRTC_SIGNAL_PORT);
   assert.equal(normalizeSignalPort("0", { allowZero: true }), 0);
+});
+
+test("normalizes receiver names for the LAN profile", () => {
+  assert.equal(normalizeReceiverName(" Living Room Mirror "), "Living Room Mirror");
+  assert.equal(normalizeReceiverName(""), DEFAULT_RECEIVER_NAME);
+  assert.equal(normalizeReceiverName("x".repeat(40)).length, 32);
 });
 
 test("creates WebRTC receiver and sender URLs", () => {
@@ -33,6 +42,25 @@ test("creates WebRTC receiver and sender URLs", () => {
   ]);
   assert.equal(urls.senderCandidates[0].address, "192.168.1.10");
   assert.equal(urls.senderCandidates.at(-1).address, "127.0.0.1");
+});
+
+test("creates a LonelyScreen-style receiver profile", () => {
+  const urls = createSignalUrls(8787, ["192.168.1.10"]);
+  const profile = createReceiverProfile({
+    receiverName: "Studio Receiver",
+    port: 8787,
+    running: true,
+    clients: { senders: 1, receivers: 1 },
+    urls,
+  });
+
+  assert.equal(profile.name, "Studio Receiver");
+  assert.equal(profile.kind, "mirrorphone-replaykit");
+  assert.equal(profile.transport, "lan-webrtc");
+  assert.equal(profile.status, "receiving");
+  assert.equal(profile.capabilities.obsBrowserSource, true);
+  assert.equal(profile.capabilities.remoteControl, false);
+  assert.equal(profile.endpoints.sender, "ws://192.168.1.10:8787/ws/sender");
 });
 
 test("prioritizes physical LAN IPv4 candidates over virtual adapters", () => {
@@ -58,8 +86,10 @@ test("serves the WebRTC receiver page", async () => {
     rootDir: path.resolve(__dirname, "../src/webrtc"),
   });
 
-  const status = await server.start(0);
+  const status = await server.start(0, { receiverName: "Desk Mirror" });
   assert.equal(status.running, true);
+  assert.equal(status.receiverName, "Desk Mirror");
+  assert.equal(status.receiverProfile.name, "Desk Mirror");
   assert.equal(status.receiverStatsUrl, `${status.receiverUrl}?stats=1`);
   assert.ok(status.senderCandidates.some((candidate) => candidate.address === "127.0.0.1"));
 
@@ -69,6 +99,11 @@ test("serves the WebRTC receiver page", async () => {
 
     assert.equal(response.status, 200);
     assert.match(body, /remoteVideo/);
+
+    const health = await fetch(`http://127.0.0.1:${status.port}/health`);
+    const healthBody = await health.json();
+    assert.equal(healthBody.receiverName, "Desk Mirror");
+    assert.equal(healthBody.receiverProfile.kind, "mirrorphone-replaykit");
   } finally {
     await server.stop();
   }

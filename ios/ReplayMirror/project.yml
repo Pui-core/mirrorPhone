@@ -70,8 +70,9 @@ targets:
           mkdir -p "$(dirname "$WEBRTC_FRAMEWORK_DST")"
           /usr/bin/rsync -a --delete "$WEBRTC_FRAMEWORK_SRC/" "$WEBRTC_FRAMEWORK_DST/"
 
-          if [ "${CODE_SIGNING_ALLOWED:-YES}" != "NO" ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
-            /usr/bin/codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" ${OTHER_CODE_SIGN_FLAGS:-} --timestamp=none "$WEBRTC_FRAMEWORK_DST"
+          if [ "${CODE_SIGNING_ALLOWED:-YES}" != "NO" ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-${EXPANDED_CODE_SIGN_IDENTITY_NAME:-}}" ]; then
+            CODE_SIGN_IDENTITY_FOR_WEBRTC="${EXPANDED_CODE_SIGN_IDENTITY:-$EXPANDED_CODE_SIGN_IDENTITY_NAME}"
+            /usr/bin/codesign --force --sign "$CODE_SIGN_IDENTITY_FOR_WEBRTC" --timestamp=none "$WEBRTC_FRAMEWORK_DST"
           fi
 
 schemes:

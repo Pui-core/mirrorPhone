@@ -5,11 +5,21 @@ const path = require("node:path");
 const { WebSocket, WebSocketServer } = require("ws");
 
 const DEFAULT_WEBRTC_SIGNAL_PORT = 8787;
+const DEFAULT_RECEIVER_NAME = "mirrorPhone";
 const MIN_PORT = 1024;
 const MAX_PORT = 65535;
 
+function normalizeReceiverName(value) {
+  const receiverName = String(value || "")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, 32);
+
+  return receiverName || DEFAULT_RECEIVER_NAME;
+}
+
 function normalizeSignalPort(value, { allowZero = false } = {}) {
-  const port = Number.parseInt(String(value || ""), 10);
+  const port = Number.parseInt(String(value ?? ""), 10);
 
   if (allowZero && port === 0) {
     return 0;
@@ -191,8 +201,53 @@ function createSignalUrls(port, addresses = getLocalIPv4Candidates()) {
   };
 }
 
+function createReceiverProfile({
+  receiverName = DEFAULT_RECEIVER_NAME,
+  port = DEFAULT_WEBRTC_SIGNAL_PORT,
+  running = false,
+  clients = { senders: 0, receivers: 0 },
+  urls = createSignalUrls(port),
+} = {}) {
+  const normalizedName = normalizeReceiverName(receiverName);
+  const hasSender = Number(clients.senders || 0) > 0;
+  const hasReceiver = Number(clients.receivers || 0) > 0;
+  const status = !running ? "stopped" : hasSender ? "receiving" : "waiting";
+
+  return {
+    name: normalizedName,
+    kind: "mirrorphone-replaykit",
+    transport: "lan-webrtc",
+    status,
+    platform: process.platform,
+    arch: process.arch,
+    endpoints: {
+      health: `http://127.0.0.1:${normalizeSignalPort(port, { allowZero: true })}/health`,
+      receiver: urls.receiverUrl,
+      receiverStats: urls.receiverStatsUrl,
+      sender: urls.senderUrls[0] || "",
+    },
+    capabilities: {
+      video: true,
+      audio: false,
+      remoteControl: false,
+      obsBrowserSource: true,
+      replayKitBroadcast: true,
+    },
+    clients: {
+      senders: clients.senders || 0,
+      receivers: clients.receivers || 0,
+      hasSender,
+      hasReceiver,
+    },
+  };
+}
+
 class WebRtcSignalingServer {
-  constructor({ rootDir = path.resolve(__dirname, "../webrtc"), onEvent = () => {} } = {}) {
+  constructor({
+    rootDir = path.resolve(__dirname, "../webrtc"),
+    receiverName = DEFAULT_RECEIVER_NAME,
+    onEvent = () => {},
+  } = {}) {
     this.rootDir = rootDir;
     this.onEvent = onEvent;
     this.httpServer = null;
@@ -201,9 +256,12 @@ class WebRtcSignalingServer {
     this.senderBacklog = [];
     this.nextClientId = 1;
     this.port = DEFAULT_WEBRTC_SIGNAL_PORT;
+    this.receiverName = normalizeReceiverName(receiverName);
   }
 
-  async start(port = DEFAULT_WEBRTC_SIGNAL_PORT) {
+  async start(port = DEFAULT_WEBRTC_SIGNAL_PORT, options = {}) {
+    this.receiverName = normalizeReceiverName(options.receiverName || this.receiverName);
+
     if (this.httpServer) {
       return this.status();
     }
@@ -262,11 +320,20 @@ class WebRtcSignalingServer {
   status() {
     const urls = createSignalUrls(this.port);
     const clients = this.clientCounts();
+    const receiverProfile = createReceiverProfile({
+      receiverName: this.receiverName,
+      port: this.port,
+      running: Boolean(this.httpServer),
+      clients,
+      urls,
+    });
 
     return {
       running: Boolean(this.httpServer),
       port: this.port,
       clients,
+      receiverName: this.receiverName,
+      receiverProfile,
       receiverUrl: urls.receiverUrl,
       receiverUrls: urls.receiverUrls,
       receiverStatsUrl: urls.receiverStatsUrl,
@@ -473,10 +540,13 @@ class WebRtcSignalingServer {
 }
 
 module.exports = {
+  DEFAULT_RECEIVER_NAME,
   DEFAULT_WEBRTC_SIGNAL_PORT,
   WebRtcSignalingServer,
+  createReceiverProfile,
   createSignalUrls,
   getLocalIPv4Candidates,
   getLocalIPv4Addresses,
+  normalizeReceiverName,
   normalizeSignalPort,
 };

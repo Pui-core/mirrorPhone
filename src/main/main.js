@@ -20,9 +20,11 @@ const {
   parseUsbIpdList,
 } = require("./go-ios");
 const {
+  DEFAULT_RECEIVER_NAME,
   DEFAULT_WEBRTC_SIGNAL_PORT,
   WebRtcSignalingServer,
   createSignalUrls,
+  normalizeReceiverName,
   normalizeSignalPort,
 } = require("./webrtc-signaling");
 
@@ -58,6 +60,8 @@ const state = {
   webRtc: {
     running: false,
     port: DEFAULT_WEBRTC_SIGNAL_PORT,
+    receiverName: DEFAULT_RECEIVER_NAME,
+    receiverProfile: null,
     clients: { senders: 0, receivers: 0 },
     receiverUrl: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).receiverUrl,
     receiverUrls: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).receiverUrls,
@@ -210,6 +214,7 @@ function createWebRtcServer() {
 
   webRtcServer = new WebRtcSignalingServer({
     rootDir: path.join(__dirname, "../webrtc"),
+    receiverName: state.webRtc.receiverName,
     onEvent: (event) => {
       if (event.type === "status") {
         updateWebRtcState(event.payload);
@@ -227,15 +232,17 @@ function createWebRtcServer() {
 
 async function startWebRtcReceiver(options = {}) {
   const port = normalizeSignalPort(options.port);
+  const receiverName = normalizeReceiverName(options.receiverName);
   const server = createWebRtcServer();
 
   try {
-    const status = await server.start(port);
+    const status = await server.start(port, { receiverName });
     updateWebRtcState({
       ...status,
       startedAt: state.webRtc.startedAt || new Date().toISOString(),
       error: "",
     });
+    appendOutput("webrtc", `Receiver name: ${status.receiverName}`);
     appendOutput("webrtc", `Receiver page: ${status.receiverUrl}`);
     appendOutput("webrtc", `iPhone sender URL: ${getPreferredWebRtcSenderUrl()}`);
     logWebRtcSenderCandidates(status);
