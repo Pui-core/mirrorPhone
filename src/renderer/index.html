@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,100 +8,14 @@
   </head>
   <body>
     <main class="app-shell">
-      <section class="topbar">
-        <div>
-          <p class="eyebrow">64-bit LAN Receiver</p>
-          <h1>mirrorPhone Receiver</h1>
-        </div>
-        <div class="status-pill" id="statusPill">
-          <span class="status-dot"></span>
-          <span id="statusText">Idle</span>
-        </div>
-      </section>
-
-      <section class="workspace">
-        <aside class="controls" aria-label="Mirror controls">
-          <button id="mirrorToggleButton" class="primary main-toggle" type="button">スタート</button>
-
-          <div class="instructions" id="instructions">
-            <p class="instructions-title">使い方</p>
-            <ol>
-              <li>「スタート」を押す<br /><small>初回はエンジンを自動ダウンロード(約110MB)</small></li>
-              <li>iPhoneでコントロールセンターを開く</li>
-              <li>「画面ミラーリング」→ <strong id="instructionReceiverName">mirrorPhone</strong> を選ぶ</li>
-            </ol>
-            <p class="note">iPhone側のアプリは不要。高画質(最大1080p/60fps)・無料。</p>
-            <p class="note" id="mirrorHint"></p>
-          </div>
-
-          <div class="legacy-controls" hidden aria-hidden="true">
-            <label for="receiverNameInput">Receiver name</label>
-            <input id="receiverNameInput" spellcheck="false" maxlength="32" value="mirrorPhone" />
-            <button id="startAirPlayButton" type="button">Start AirPlay</button>
-            <button id="stopAirPlayButton" type="button">Stop</button>
-            <button id="setupAirPlayButton" type="button">Install AirPlay engine</button>
-            <strong id="airPlayStatus">Stopped</strong>
-            <strong id="airPlayEngine">Checking...</strong>
-            <strong id="airPlayBonjour">Checking...</strong>
-            <input id="webRtcPortInput" type="number" min="1024" max="65535" value="8787" />
-            <button id="startWebRtcButton" type="button">Start Receiver</button>
-            <button id="stopWebRtcButton" type="button">Stop</button>
-            <button id="openWebRtcButton" type="button">Stats</button>
-            <button id="copyWebRtcReceiverButton" type="button">Copy OBS</button>
-            <button id="copyWebRtcSenderButton" type="button">Copy Manual iPhone URL</button>
-            <input id="previewEnabledInput" type="checkbox" checked />
-            <strong id="receiverProfileName">mirrorPhone</strong>
-            <strong id="webRtcReceiverUrl">http://127.0.0.1:8787/receiver</strong>
-            <strong id="webRtcSenderUrl">ws://LAN-IP:8787/ws/sender</strong>
-            <strong id="webRtcSenderCandidates">Start to list LAN URLs</strong>
-            <strong id="webRtcPeers">Stopped</strong>
-            <input id="commandInput" spellcheck="false" value="ios" />
-            <select id="deviceSelect">
-              <option value="">Auto detect first device</option>
-            </select>
-            <button id="refreshDevicesButton" type="button"></button>
-            <input id="portInput" type="number" min="1024" max="65535" value="3344" />
-            <button id="checkButton" type="button"></button>
-            <button id="startButton" type="button"></button>
-            <button id="stopButton" type="button"></button>
-            <button id="openButton" type="button"></button>
-            <button id="copyUrlButton" type="button"></button>
-            <button id="obsButton" type="button"></button>
-            <input id="autoTunnelInput" type="checkbox" checked />
-            <strong id="streamUrl">http://127.0.0.1:3344/</strong>
-            <strong id="selectedDevice">Auto</strong>
-            <strong id="tunnelStatus">Stopped</strong>
-            <strong id="startedAt">-</strong>
-          </div>
-        </aside>
-
-        <section class="preview" aria-label="iPhone mirror preview">
-          <div class="receiver-stage">
-            <div class="receiver-screen" id="phoneScreen">
-              <div class="empty-state" id="emptyState">
-                <span class="monitor-icon" aria-hidden="true"></span>
-                <strong id="stageReceiverName">mirrorPhone</strong>
-                <span id="stageStatus">Receiver stopped</span>
-                <p id="emptyMessage">No iPhone broadcast connected.</p>
-              </div>
-              <img id="streamImage" alt="iPhone screen stream" />
-              <iframe id="webRtcPreview" title="ReplayKit WebRTC preview" allow="autoplay; fullscreen"></iframe>
-            </div>
-            <div class="receiver-dock" aria-hidden="true">
-              <span class="record-button"></span>
-              <span id="stageHint">Receiver offline</span>
-            </div>
-          </div>
-        </section>
-
-        <aside class="diagnostics" aria-label="Diagnostics" hidden>
-          <div class="panel-header">
-            <h2>Diagnostics</h2>
-            <button id="clearLogButton" class="icon-button" type="button" title="Clear local log">Clear</button>
-          </div>
-          <pre id="diagnosticsLog"></pre>
-        </aside>
-      </section>
+      <button
+        id="mirrorToggleButton"
+        class="main-toggle"
+        type="button"
+        aria-pressed="false"
+      >
+        スタート
+      </button>
     </main>
 
     <script src="./renderer.js"></script>

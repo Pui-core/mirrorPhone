@@ -936,12 +936,15 @@ async function checkDevice(options = {}) {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 760,
-    minWidth: 980,
-    minHeight: 680,
+    width: 320,
+    height: 180,
+    minWidth: 280,
+    minHeight: 150,
     title: "mirrorPhone",
-    backgroundColor: "#f4f6f8",
+    backgroundColor: "#f6f7f9",
+    autoHideMenuBar: true,
+    resizable: false,
+    maximizable: false,
     webPreferences: {
       preload: path.join(__dirname, "../preload/preload.js"),
       contextIsolation: true,
