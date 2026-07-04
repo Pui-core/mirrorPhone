@@ -11,6 +11,9 @@ const {
 const root = path.resolve(__dirname, "..");
 const requiredFiles = [
   "src/main/main.js",
+  "src/main/airplay.js",
+  "scripts/setup-airplay.js",
+  "test/airplay.test.js",
   "src/main/go-ios.js",
   "src/preload/preload.js",
   "src/main/webrtc-signaling.js",
@@ -237,6 +240,35 @@ if (
   !mainJs.includes("senderCandidates")
 ) {
   throw new Error("WebRTC signaling controls must be wired through main, preload, and renderer");
+}
+
+const airplayJs = fs.readFileSync(path.join(root, "src/main/airplay.js"), "utf8");
+const airplaySetupJs = fs.readFileSync(path.join(root, "scripts/setup-airplay.js"), "utf8");
+
+if (
+  !airplayJs.includes("buildUxPlayArgs") ||
+  !airplayJs.includes("UxPlayManager") ||
+  !airplayJs.includes("Bonjour") ||
+  !airplaySetupJs.includes("uxplay-windows.zip") ||
+  !mainJs.includes("mirror:start-airplay") ||
+  !mainJs.includes("ELECTRON_RUN_AS_NODE") ||
+  !preloadJs.includes("startAirPlay") ||
+  !rendererHtml.includes("startAirPlayButton") ||
+  !rendererJs.includes("startAirPlay")
+) {
+  throw new Error("AirPlay receiver must be wired through airplay.js, setup script, main, preload, and renderer");
+}
+
+if (
+  !mainJs.includes("mirror:start-all") ||
+  !mainJs.includes("startAllReceivers") ||
+  !preloadJs.includes("startAll") ||
+  !rendererHtml.includes("mirrorToggleButton") ||
+  !rendererHtml.includes("画面ミラーリング") ||
+  !rendererJs.includes("startAll") ||
+  !rendererCss.includes("main-toggle")
+) {
+  throw new Error("Simplified UI must expose a single start/stop toggle with usage instructions");
 }
 
 if (

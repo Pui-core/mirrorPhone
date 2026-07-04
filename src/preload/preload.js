@@ -14,6 +14,12 @@ contextBridge.exposeInMainWorld("mirrorPhone", {
   openWebRtcWindow: () => ipcRenderer.invoke("mirror:open-webrtc-window"),
   copyWebRtcReceiverUrl: () => ipcRenderer.invoke("mirror:copy-webrtc-receiver-url"),
   copyWebRtcSenderUrl: () => ipcRenderer.invoke("mirror:copy-webrtc-sender-url"),
+  startAirPlay: (options) => ipcRenderer.invoke("mirror:start-airplay", options),
+  stopAirPlay: () => ipcRenderer.invoke("mirror:stop-airplay"),
+  checkAirPlay: () => ipcRenderer.invoke("mirror:check-airplay"),
+  setupAirPlay: () => ipcRenderer.invoke("mirror:setup-airplay"),
+  startAll: () => ipcRenderer.invoke("mirror:start-all"),
+  stopAll: () => ipcRenderer.invoke("mirror:stop-all"),
   onState: (callback) => {
     const listener = (_event, state) => callback(state);
     ipcRenderer.on("mirror:state", listener);

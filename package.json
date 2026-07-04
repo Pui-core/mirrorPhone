@@ -7,7 +7,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "check": "node scripts/smoke-check.js"
+    "check": "node scripts/smoke-check.js",
+    "setup:airplay": "node scripts/setup-airplay.js"
   },
   "keywords": [
     "iphone",

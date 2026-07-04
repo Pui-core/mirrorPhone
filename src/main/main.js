@@ -27,6 +27,7 @@ const {
   normalizeReceiverName,
   normalizeSignalPort,
 } = require("./webrtc-signaling");
+const { UxPlayManager, checkBonjourService } = require("./airplay");
 
 let mainWindow;
 let obsWindow;
@@ -36,6 +37,9 @@ let webRtcServer = null;
 let mirrorProcess = null;
 let tunnelProcess = null;
 let startToken = 0;
+let airPlayManager = null;
+let airPlaySetupProcess = null;
+let airPlaySetupPromise = null;
 
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
 app.commandLine.appendSwitch("disable-background-timer-throttling");
@@ -69,6 +73,17 @@ const state = {
     receiverStatsUrls: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).receiverStatsUrls,
     senderCandidates: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).senderCandidates,
     senderUrls: createSignalUrls(DEFAULT_WEBRTC_SIGNAL_PORT).senderUrls,
+    startedAt: null,
+    error: "",
+  },
+  airPlay: {
+    running: false,
+    installed: false,
+    installing: false,
+    status: "stopped",
+    name: DEFAULT_RECEIVER_NAME,
+    executablePath: "",
+    bonjour: null,
     startedAt: null,
     error: "",
   },
@@ -277,6 +292,156 @@ async function stopWebRtcReceiver() {
     startedAt: null,
   });
 
+  return snapshot();
+}
+
+function updateAirPlayState(partialState) {
+  state.airPlay = {
+    ...state.airPlay,
+    ...partialState,
+  };
+  broadcastState();
+}
+
+function createAirPlayManager() {
+  if (airPlayManager) {
+    return airPlayManager;
+  }
+
+  airPlayManager = new UxPlayManager({
+    onEvent: (event) => {
+      if (event.type === "status") {
+        updateAirPlayState({
+          ...event.payload,
+          startedAt: event.payload.running ? state.airPlay.startedAt : null,
+        });
+      } else if (event.type === "log") {
+        appendOutput("airplay", event.payload);
+      }
+    },
+  });
+
+  return airPlayManager;
+}
+
+async function startAirPlayReceiver(options = {}) {
+  const manager = createAirPlayManager();
+
+  try {
+    const status = await manager.start({ name: options.name || state.webRtc.receiverName });
+    updateAirPlayState({
+      ...status,
+      installing: false,
+      startedAt: state.airPlay.startedAt || new Date().toISOString(),
+      error: "",
+    });
+    appendOutput("airplay", `AirPlay receiver "${status.name}" is starting.`);
+    appendOutput("airplay", "On the iPhone: Control Center > Screen Mirroring > pick this receiver.");
+  } catch (error) {
+    updateAirPlayState({
+      running: false,
+      status: "stopped",
+      startedAt: null,
+      error: error.message,
+    });
+    appendOutput("airplay:error", error.message);
+  }
+
+  return snapshot();
+}
+
+async function stopAirPlayReceiver() {
+  if (!airPlayManager) {
+    updateAirPlayState({ running: false, status: "stopped", startedAt: null });
+    return snapshot();
+  }
+
+  const status = await airPlayManager.stop();
+  updateAirPlayState({ ...status, startedAt: null });
+  appendOutput("airplay", "AirPlay receiver stopped.");
+  return snapshot();
+}
+
+function checkAirPlayStatus() {
+  const manager = createAirPlayManager();
+  const status = manager.status();
+  const bonjour =
+    status.engineKind === "tray"
+      ? { installed: true, running: true, skipped: false, bundled: true }
+      : checkBonjourService();
+  updateAirPlayState({ ...status, bonjour });
+  return snapshot();
+}
+
+function runAirPlaySetup() {
+  if (airPlaySetupProcess) {
+    appendOutput("airplay-setup", "AirPlay engine setup is already running.");
+    return airPlaySetupPromise || Promise.resolve(false);
+  }
+
+  const scriptPath = path.join(__dirname, "../../scripts/setup-airplay.js");
+  airPlaySetupProcess = spawn(process.execPath, [scriptPath], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+    windowsHide: true,
+  });
+
+  updateAirPlayState({ installing: true, error: "" });
+  appendOutput("airplay-setup", "Downloading the AirPlay engine (UxPlay + GStreamer, about 110 MB)...");
+
+  const forward = (chunk) => appendOutput("airplay-setup", chunk);
+  airPlaySetupProcess.stdout?.on("data", forward);
+  airPlaySetupProcess.stderr?.on("data", forward);
+
+  airPlaySetupPromise = new Promise((resolve) => {
+    airPlaySetupProcess.on("error", (error) => {
+      airPlaySetupProcess = null;
+      updateAirPlayState({ installing: false, error: `Setup failed: ${error.message}` });
+      appendOutput("airplay-setup", `Setup failed: ${error.message}`);
+      resolve(false);
+    });
+
+    airPlaySetupProcess.on("exit", (code) => {
+      airPlaySetupProcess = null;
+
+      if (code === 0) {
+        const status = createAirPlayManager().status();
+        updateAirPlayState({ ...status, installing: false, running: state.airPlay.running, error: "" });
+        appendOutput("airplay-setup", "AirPlay engine is ready.");
+      } else {
+        updateAirPlayState({ installing: false, error: "AirPlay engine setup failed. Check the log." });
+      }
+
+      resolve(code === 0);
+    });
+  });
+
+  return airPlaySetupPromise;
+}
+
+function setupAirPlayEngine() {
+  runAirPlaySetup();
+  return snapshot();
+}
+
+async function startAllReceivers() {
+  const status = createAirPlayManager().status();
+
+  if (!status.installed) {
+    const installed = await runAirPlaySetup();
+
+    if (!installed) {
+      return snapshot();
+    }
+  }
+
+  await startAirPlayReceiver({ name: state.webRtc.receiverName });
+  await startWebRtcReceiver({ port: state.webRtc.port, receiverName: state.webRtc.receiverName });
+  return snapshot();
+}
+
+async function stopAllReceivers() {
+  await stopAirPlayReceiver();
+  await stopWebRtcReceiver();
   return snapshot();
 }
 
@@ -824,8 +989,15 @@ app.whenReady().then(() => {
     clipboard.writeText(target);
     return { ok: true, url: target };
   });
+  ipcMain.handle("mirror:start-airplay", (_event, options) => startAirPlayReceiver(options));
+  ipcMain.handle("mirror:stop-airplay", () => stopAirPlayReceiver());
+  ipcMain.handle("mirror:check-airplay", () => checkAirPlayStatus());
+  ipcMain.handle("mirror:setup-airplay", () => setupAirPlayEngine());
+  ipcMain.handle("mirror:start-all", () => startAllReceivers());
+  ipcMain.handle("mirror:stop-all", () => stopAllReceivers());
 
   createWindow();
+  checkAirPlayStatus();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -848,6 +1020,16 @@ app.on("before-quit", () => {
   if (webRtcServer) {
     webRtcServer.stop();
     webRtcServer = null;
+  }
+
+  if (airPlaySetupProcess) {
+    airPlaySetupProcess.kill();
+    airPlaySetupProcess = null;
+  }
+
+  if (airPlayManager) {
+    airPlayManager.stop();
+    airPlayManager = null;
   }
 });
 
