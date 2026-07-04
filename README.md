@@ -6,8 +6,8 @@ a LonelyScreen replacement without the license fee.
 ## AirPlay mode (recommended, no iPhone app)
 
 mirrorPhone can receive native **AirPlay Screen Mirroring**, so the iPhone
-needs no extra app and the video is H.264 high quality. The UI is a single
-start button plus instructions:
+needs no extra app and the video is H.264 high quality. The desktop UI is a
+single button:
 
 1. Click `スタート` (the first click auto-downloads the free engine,
    about 110 MB).
@@ -38,18 +38,13 @@ still available for OBS capture through ReplayKit + WebRTC:
 3. ReplayMirror on iPhone scans the local LAN for that profile.
 4. The Broadcast Upload Extension sends ReplayKit frames to the saved WebRTC
    sender endpoint.
-5. mirrorPhone shows the feed in the main black receiver stage and serves a
-   clean OBS Browser Source page.
+5. mirrorPhone serves a clean OBS Browser Source page.
 
 ## What Works
 
-- Start and stop a named LAN receiver from Electron.
-- Show a LonelyScreen-style waiting screen with the receiver name and state.
+- Start and stop the receiver from one Electron button.
 - Expose a receiver profile through `/health` for iPhone auto-discovery.
-- Show the iPhone feed in the main mirrorPhone preview automatically.
 - Serve a clean receiver page for OBS Browser Source.
-- Copy the OBS receiver URL and the manual iPhone sender URL.
-- Show LAN sender URL candidates and peer counts for troubleshooting.
 - iOS ReplayMirror auto-detects `http://<windows-lan-ip>:8787/health` and saves
   `ws://<windows-lan-ip>:8787/ws/sender`.
 
@@ -80,22 +75,22 @@ Electron's installer for `win32` before starting the app.
 ## Mirror Flow
 
 1. Start mirrorPhone on Windows.
-2. Set the receiver name if needed.
-3. Click `Start Receiver`.
-4. Open ReplayMirror on the iPhone. It searches the LAN for the named receiver
-   profile and saves the sender URL automatically.
+2. Click `スタート`.
+3. For AirPlay, open Control Center on the iPhone and choose `mirrorPhone` from
+   Screen Mirroring.
+4. For ReplayMirror/OBS, open ReplayMirror on the iPhone. It searches the LAN
+   for the receiver profile and saves the sender URL automatically.
 5. Tap `Open Broadcast List`.
 6. Select `ReplayMirrorBroadcast`.
-7. The mirrorPhone preview should show the iPhone feed.
 
-For OBS, click `Copy OBS` and add the copied URL as a Browser Source:
+For OBS, add this URL as a Browser Source:
 
 ```text
 http://127.0.0.1:8787/receiver
 ```
 
-`Stats` opens the same receiver with `?stats=1`, so you can check measured
-render/decode FPS without putting the overlay in OBS.
+Open the same receiver with `?stats=1` to check measured render/decode FPS
+without putting the overlay in OBS.
 
 ## Receiver Profile
 
@@ -134,8 +129,8 @@ iOS prototype sources live in `ios/ReplayMirror`. The app contains:
 
 The iOS app scans the current IPv4 /24 LAN for `/health` on port `8787`. It
 prioritizes common gateway/host addresses and nearby addresses, then scans the
-rest in small batches. If auto-detection fails, use `Copy Manual iPhone URL` in
-mirrorPhone and paste it into the iOS app's manual fallback field.
+rest in small batches. If auto-detection fails, paste
+`ws://<windows-lan-ip>:8787/ws/sender` into the iOS app's manual fallback field.
 
 ## Validate
 
@@ -165,9 +160,9 @@ npm run check
 - If Safari can open `/health` but ReplayMirror cannot, check iOS Settings for
   ReplayMirror local network permission or reinstall ReplayMirror to trigger the
   permission prompt again.
-- If the preview stays blank, confirm `Peers` shows at least
-  `1 sender / 1 receiver`. The main preview connects as a receiver
-  automatically after `Start Receiver`.
+- If the OBS source stays blank, confirm the iPhone and Windows PC are on the
+  same trusted LAN and open `http://<windows-lan-ip>:8787/health` from iPhone
+  Safari.
 - If `ReplayMirrorBroadcast` does not appear in the iPhone Broadcast list,
   reinstall the latest ReplayMirror build. The extension must declare
   `RPBroadcastProcessModeSampleBuffer` and include its `WebRTC.framework`

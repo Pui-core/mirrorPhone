@@ -121,24 +121,24 @@ if (!gitignore.includes("selfIdentity.plist")) {
   throw new Error("Pairing identity file must be gitignored");
 }
 
-if (rendererJs.includes("Date.now()")) {
-  throw new Error("Renderer must not refresh the MJPEG image URL on every state render");
+if (
+  rendererJs.includes("Date.now()") ||
+  rendererJs.includes("setStreamSource") ||
+  rendererHtml.includes("streamImage")
+) {
+  throw new Error("Renderer must not keep in-app preview code in the one-button UI");
 }
 
-if (!rendererJs.includes("currentStreamUrl") || !rendererJs.includes("setStreamSource(state.streamUrl)")) {
-  throw new Error("Renderer must keep a stable MJPEG image source while streaming");
-}
-
-if (!mainJs.includes("streamReady = true") || !rendererJs.includes("state.streamReady")) {
-  throw new Error("Preview must wait for go-ios to report that the MJPEG server is ready");
+if (!mainJs.includes("streamReady = true")) {
+  throw new Error("Main process must still track go-ios stream readiness");
 }
 
 if (!preloadJs.includes("listDevices") || !mainJs.includes("mirror:list-devices")) {
-  throw new Error("Device list IPC must be exposed to the renderer");
+  throw new Error("Device list IPC must remain available for backend diagnostics");
 }
 
-if (!rendererHtml.includes("deviceSelect") || !rendererJs.includes("selectedUdid")) {
-  throw new Error("Renderer must expose selected iPhone device controls");
+if (rendererHtml.includes("deviceSelect") || rendererJs.includes("selectedUdid")) {
+  throw new Error("Renderer must not expose USB device controls in the one-button UI");
 }
 
 if (!goIosJs.includes("parseUsbIpdList") || !mainJs.includes("usbipd.exe")) {
@@ -156,32 +156,34 @@ if (mainJs.includes("app.disableHardwareAcceleration()")) {
 if (
   !mainJs.includes("mirror:open-obs-window") ||
   !preloadJs.includes("openObsWindow") ||
-  !rendererHtml.includes("obsButton") ||
   !obsHtml.includes("mirrorPhone OBS Capture") ||
   !obsJs.includes("obsStream")
 ) {
-  throw new Error("OBS capture window support must be wired through main, preload, and renderer");
+  throw new Error("OBS capture window support must remain wired outside the main GUI");
 }
 
 if (
   !mainJs.includes("mirror:copy-stream-url") ||
-  !preloadJs.includes("copyStreamUrl") ||
-  !rendererHtml.includes("copyUrlButton")
+  !preloadJs.includes("copyStreamUrl")
 ) {
-  throw new Error("Renderer must expose stream URL copy support for OBS Browser Source");
-}
-
-if (!rendererHtml.includes("previewEnabledInput") || !rendererJs.includes("previewEnabledInput")) {
-  throw new Error("Renderer must allow pausing the in-app preview while OBS captures");
+  throw new Error("Stream URL copy support must remain available outside the main GUI");
 }
 
 if (
-  !rendererHtml.includes("Receiver name") ||
-  !rendererHtml.includes("No iPhone broadcast connected.") ||
+  rendererHtml.includes("obsButton") ||
+  rendererHtml.includes("copyUrlButton") ||
+  rendererHtml.includes("previewEnabledInput")
+) {
+  throw new Error("Renderer must not expose OBS, URL copy, or preview controls in the one-button UI");
+}
+
+if (
+  rendererHtml.includes("Receiver name") ||
+  rendererHtml.includes("No iPhone broadcast connected.") ||
   rendererHtml.includes("USB iPhone Mirroring MVP") ||
   rendererHtml.includes("go-ios command")
 ) {
-  throw new Error("Renderer should present the LAN/WebRTC flow instead of the old USB controls");
+  throw new Error("Renderer should not present receiver setup or old USB controls");
 }
 
 if (rendererJs.includes("refreshDevices({ silent: true })")) {
@@ -214,19 +216,19 @@ if (
   throw new Error("Receiver profile must expose the named LAN/WebRTC receiver contract");
 }
 
-if (!rendererHtml.includes("webRtcSenderCandidates") || !rendererJs.includes("senderCandidates")) {
-  throw new Error("Renderer must show iPhone sender LAN URL candidates for connection troubleshooting");
+if (rendererHtml.includes("webRtcSenderCandidates") || rendererJs.includes("senderCandidates")) {
+  throw new Error("Renderer must not show LAN URL diagnostics in the one-button UI");
 }
 
 if (
-  !rendererHtml.includes("receiverNameInput") ||
-  !rendererHtml.includes("stageReceiverName") ||
-  !rendererHtml.includes("receiver-stage") ||
-  !rendererJs.includes("receiverName: receiverName") ||
-  !rendererJs.includes("stageStatus") ||
-  !rendererCss.includes("monitor-icon")
+  rendererHtml.includes("receiverNameInput") ||
+  rendererHtml.includes("stageReceiverName") ||
+  rendererHtml.includes("receiver-stage") ||
+  rendererJs.includes("receiverName: receiverName") ||
+  rendererJs.includes("stageStatus") ||
+  rendererCss.includes("monitor-icon")
 ) {
-  throw new Error("Renderer must expose a named LonelyScreen-style receiver waiting screen");
+  throw new Error("Renderer must not expose the old receiver waiting screen");
 }
 
 if (
@@ -234,12 +236,17 @@ if (
   !mainJs.includes("WebRtcSignalingServer") ||
   !mainJs.includes("normalizeReceiverName") ||
   !preloadJs.includes("startWebRtc") ||
-  !rendererHtml.includes("startWebRtcButton") ||
-  !rendererHtml.includes("webRtcPreview") ||
-  !rendererJs.includes("setWebRtcPreviewSource") ||
   !mainJs.includes("senderCandidates")
 ) {
-  throw new Error("WebRTC signaling controls must be wired through main, preload, and renderer");
+  throw new Error("WebRTC signaling backend must remain wired through main and preload");
+}
+
+if (
+  rendererHtml.includes("startWebRtcButton") ||
+  rendererHtml.includes("webRtcPreview") ||
+  rendererJs.includes("setWebRtcPreviewSource")
+) {
+  throw new Error("Renderer must not expose WebRTC controls or preview in the one-button UI");
 }
 
 const airplayJs = fs.readFileSync(path.join(root, "src/main/airplay.js"), "utf8");
@@ -252,11 +259,13 @@ if (
   !airplaySetupJs.includes("uxplay-windows.zip") ||
   !mainJs.includes("mirror:start-airplay") ||
   !mainJs.includes("ELECTRON_RUN_AS_NODE") ||
-  !preloadJs.includes("startAirPlay") ||
-  !rendererHtml.includes("startAirPlayButton") ||
-  !rendererJs.includes("startAirPlay")
+  !preloadJs.includes("startAirPlay")
 ) {
-  throw new Error("AirPlay receiver must be wired through airplay.js, setup script, main, preload, and renderer");
+  throw new Error("AirPlay receiver backend must remain wired through airplay.js, setup script, main, and preload");
+}
+
+if (rendererHtml.includes("startAirPlayButton") || rendererJs.includes("startAirPlay(")) {
+  throw new Error("Renderer must not expose separate AirPlay controls in the one-button UI");
 }
 
 if (
@@ -264,11 +273,40 @@ if (
   !mainJs.includes("startAllReceivers") ||
   !preloadJs.includes("startAll") ||
   !rendererHtml.includes("mirrorToggleButton") ||
-  !rendererHtml.includes("画面ミラーリング") ||
   !rendererJs.includes("startAll") ||
+  !rendererJs.includes("stopAll") ||
   !rendererCss.includes("main-toggle")
 ) {
-  throw new Error("Simplified UI must expose a single start/stop toggle with usage instructions");
+  throw new Error("Simplified UI must expose one start/stop button");
+}
+
+const forbiddenGuiFragments = [
+  "diagnosticsLog",
+  "webRtcPreview",
+  "streamImage",
+  "receiver-stage",
+  "instructions",
+  "statusPill",
+  "deviceSelect",
+  "obsButton",
+  "copyUrlButton",
+  "startAirPlayButton",
+  "startWebRtcButton",
+  "previewEnabledInput",
+  "画面ミラーリング",
+  "使い方",
+  "Diagnostics",
+  "Receiver name",
+];
+
+for (const fragment of forbiddenGuiFragments) {
+  if (rendererHtml.includes(fragment)) {
+    throw new Error(`Renderer must not include extra GUI fragment: ${fragment}`);
+  }
+}
+
+if ((rendererHtml.match(/<button/g) || []).length !== 1) {
+  throw new Error("Renderer must contain exactly one visible button");
 }
 
 if (
