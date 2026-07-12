@@ -310,6 +310,14 @@ if ((rendererHtml.match(/<button/g) || []).length !== 1) {
 }
 
 if (
+  !mainJs.includes("requestSingleInstanceLock") ||
+  !mainJs.includes("second-instance") ||
+  !mainJs.includes("createPortInUseMessage")
+) {
+  throw new Error("Main process must block duplicate instances and explain port conflicts");
+}
+
+if (
   !receiverHtml.includes("remoteVideo") ||
   !receiverJs.includes("RTCPeerConnection") ||
   !receiverJs.includes("/ws/receiver") ||

@@ -2,6 +2,7 @@ const { app, BrowserWindow, clipboard, ipcMain, shell } = require("electron");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
+const http = require("node:http");
 const {
   DEFAULT_COMMAND,
   DEFAULT_PORT,
@@ -23,11 +24,28 @@ const {
   DEFAULT_RECEIVER_NAME,
   DEFAULT_WEBRTC_SIGNAL_PORT,
   WebRtcSignalingServer,
+  createPortInUseMessage,
   createSignalUrls,
   normalizeReceiverName,
   normalizeSignalPort,
 } = require("./webrtc-signaling");
 const { UxPlayManager, checkBonjourService } = require("./airplay");
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (!hasSingleInstanceLock) {
+  app.exit(0);
+}
+
+app.on("second-instance", () => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) {
+      mainWindow.restore();
+    }
+
+    mainWindow.focus();
+  }
+});
 
 let mainWindow;
 let obsWindow;
@@ -262,16 +280,51 @@ async function startWebRtcReceiver(options = {}) {
     appendOutput("webrtc", `iPhone sender URL: ${getPreferredWebRtcSenderUrl()}`);
     logWebRtcSenderCandidates(status);
   } catch (error) {
+    let message = error.message;
+
+    if (error.code === "EADDRINUSE") {
+      const health = await fetchLocalReceiverHealth(port);
+      message = createPortInUseMessage(port, health);
+    }
+
     updateWebRtcState({
       running: false,
       port,
       startedAt: null,
-      error: error.message,
+      error: message,
     });
-    appendOutput("webrtc:error", error.message);
+    appendOutput("webrtc:error", message);
   }
 
   return snapshot();
+}
+
+function fetchLocalReceiverHealth(port, timeoutMs = 1500) {
+  return new Promise((resolve) => {
+    const request = http.get(
+      { host: "127.0.0.1", port, path: "/health", timeout: timeoutMs },
+      (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => {
+          body += chunk;
+        });
+        response.on("end", () => {
+          try {
+            resolve(JSON.parse(body));
+          } catch {
+            resolve(null);
+          }
+        });
+      }
+    );
+
+    request.on("error", () => resolve(null));
+    request.on("timeout", () => {
+      request.destroy();
+      resolve(null);
+    });
+  });
 }
 
 async function stopWebRtcReceiver() {

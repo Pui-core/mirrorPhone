@@ -5,6 +5,7 @@ const {
   DEFAULT_RECEIVER_NAME,
   DEFAULT_WEBRTC_SIGNAL_PORT,
   WebRtcSignalingServer,
+  createPortInUseMessage,
   createReceiverProfile,
   createSignalUrls,
   getLocalIPv4Candidates,
@@ -61,6 +62,21 @@ test("creates a LonelyScreen-style receiver profile", () => {
   assert.equal(profile.capabilities.obsBrowserSource, true);
   assert.equal(profile.capabilities.remoteControl, false);
   assert.equal(profile.endpoints.sender, "ws://192.168.1.10:8787/ws/sender");
+});
+
+test("explains EADDRINUSE conflicts in receiver terms", () => {
+  const duplicate = createPortInUseMessage(8787, {
+    receiverProfile: { kind: "mirrorphone-replaykit", name: "mirrorPhone" },
+  });
+  assert.match(duplicate, /another mirrorPhone receiver \("mirrorPhone"\)/);
+  assert.match(duplicate, /Close the duplicate mirrorPhone window/);
+
+  const legacy = createPortInUseMessage("8787", { receiverName: "Studio" });
+  assert.match(legacy, /another mirrorPhone receiver \("Studio"\)/);
+
+  const foreign = createPortInUseMessage(8787, null);
+  assert.match(foreign, /Port 8787 is already used by another application/);
+  assert.match(foreign, /different signal port/);
 });
 
 test("prioritizes physical LAN IPv4 candidates over virtual adapters", () => {
